@@ -1,4 +1,4 @@
-import type { AdminHealth, AdminUser } from "@mcphub/shared";
+import type { AdminHealth, AdminUser } from "@mcpberth/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { Card, ErrorText, Title } from "../components/ui";

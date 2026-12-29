@@ -1,5 +1,5 @@
 {
-  "name": "@mcphub/server",
+  "name": "@mcpberth/server",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -27,7 +27,7 @@
     "oauth2-mock-server": "^9.5.0",
     "tsup": "^9.0.0",
     "tsx": "^4.23.16",
-    "@mcphub/shared": "workspace:*"
+    "@mcpberth/shared": "workspace:*"
   },
   "files": [
     "dist",

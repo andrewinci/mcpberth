@@ -7,7 +7,7 @@ import {
   type InstallDetail,
   type Me,
   updateInstallSchema,
-} from "@mcphub/shared";
+} from "@mcpberth/shared";
 import { count, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as oidc from "openid-client";
@@ -43,7 +43,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.addHook("onRequest", async (request) => {
     const mutation = !["GET", "HEAD", "OPTIONS"].includes(request.method);
-    if (mutation && request.headers["x-requested-with"] !== "mcphub") {
+    if (mutation && request.headers["x-requested-with"] !== "mcpberth") {
       throw new HttpError(403, "Missing X-Requested-With header");
     }
   });
@@ -221,7 +221,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     } catch (error) {
       if (error instanceof ConnectorError) return { ok: false, message: error.message };
       request.log.error({ err: error }, "healthcheck failed");
-      return { ok: false, message: "The test failed. Check the mcphub logs." };
+      return { ok: false, message: "The test failed. Check the mcpberth logs." };
     }
   });
 

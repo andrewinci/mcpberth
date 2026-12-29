@@ -12,7 +12,7 @@ const migrationsFolder = join(here, here.endsWith("db") ? "../../drizzle" : "../
 
 export function openDatabase(dataDir: string | ":memory:") {
   if (dataDir !== ":memory:") mkdirSync(dataDir, { recursive: true });
-  const sqlite = new Database(dataDir === ":memory:" ? dataDir : join(dataDir, "mcphub.db"));
+  const sqlite = new Database(dataDir === ":memory:" ? dataDir : join(dataDir, "mcpberth.db"));
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
   const db = drizzle(sqlite, { schema });

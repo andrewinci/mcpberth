@@ -1,4 +1,4 @@
-import type { CatalogEntry, ConfigField } from "@mcphub/shared";
+import type { CatalogEntry, ConfigField } from "@mcpberth/shared";
 import { z } from "zod";
 import { echo } from "./echo.js";
 import { googleCalendar } from "./google-calendar.js";

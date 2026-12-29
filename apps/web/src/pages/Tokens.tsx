@@ -1,4 +1,4 @@
-import type { CreatedToken, Me, Token } from "@mcphub/shared";
+import type { CreatedToken, Me, Token } from "@mcpberth/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";

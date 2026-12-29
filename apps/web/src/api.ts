@@ -11,7 +11,7 @@ export async function api<T = void>(path: string, method = "GET", body?: unknown
   const response = await fetch(path, {
     method,
     headers: {
-      "x-requested-with": "mcphub",
+      "x-requested-with": "mcpberth",
       ...(body === undefined ? {} : { "content-type": "application/json" }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),

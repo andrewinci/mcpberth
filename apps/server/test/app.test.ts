@@ -92,7 +92,7 @@ describe("auth and API", () => {
 
 describe("MCP endpoint", () => {
   it("rejects missing and unknown tokens", async () => {
-    for (const authorization of ["", `Bearer mh_${"a".repeat(32)}`]) {
+    for (const authorization of ["", `Bearer mb_${"a".repeat(32)}`]) {
       const response = await fetch(`${server.url}/mcp`, {
         method: "POST",
         headers: { authorization },
@@ -230,7 +230,7 @@ describe("password login", () => {
   const attempt = (app: TestApp, body: object, headers: Record<string, string> = {}) =>
     fetch(`${app.url}/auth/password`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-requested-with": "mcphub", ...headers },
+      headers: { "content-type": "application/json", "x-requested-with": "mcpberth", ...headers },
       body: JSON.stringify(body),
     });
 
@@ -252,7 +252,7 @@ describe("password login", () => {
 
     const created = await fetch(`${local.url}/api/tokens`, {
       method: "POST",
-      headers: { cookie, "content-type": "application/json", "x-requested-with": "mcphub" },
+      headers: { cookie, "content-type": "application/json", "x-requested-with": "mcpberth" },
       body: JSON.stringify({ name: "t" }),
     });
     const { token } = (await created.json()) as { token: string };

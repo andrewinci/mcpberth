@@ -16,7 +16,7 @@ export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
   const limiter = new RateLimiter(ctx.env.RATE_LIMIT_PER_MINUTE);
 
   function authenticate(request: FastifyRequest, reply: FastifyReply) {
-    const token = /^Bearer (mh_[A-Za-z0-9]{32})$/i.exec(request.headers.authorization ?? "")?.[1];
+    const token = /^Bearer (mb_[A-Za-z0-9]{32})$/i.exec(request.headers.authorization ?? "")?.[1];
     const auth = token ? ctx.tokens.authenticate(token) : undefined;
     if (!auth || !isUserAllowed(ctx.env, auth.user)) {
       void rpcError(reply.header("www-authenticate", "Bearer"), 401, "Unauthorized");

@@ -1,4 +1,4 @@
-import type { Me } from "@mcphub/shared";
+import type { Me } from "@mcpberth/shared";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -32,7 +32,7 @@ function App() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4">
       <nav className="flex flex-wrap items-center gap-4 text-sm">
-        <strong>mcphub</strong>
+        <strong>mcpberth</strong>
         {links.map(([to, label]) => (
           <NavLink key={to} to={to} end className={({ isActive }) => (isActive ? "underline" : "")}>
             {label}

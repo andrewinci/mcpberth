@@ -15,7 +15,7 @@ const httpUrl = z.url({ protocol: /^https?$/ });
 const schema = z
   .object({
     BASE_URL: httpUrl.transform((value) => value.replace(/\/+$/, "")),
-    MCPHUB_ENCRYPTION_KEY: z
+    MCPBERTH_ENCRYPTION_KEY: z
       .string()
       .refine((value) => Buffer.from(value, "base64").length === 32, "must be 32 bytes, base64"),
     SESSION_SECRET: z.string().min(32),

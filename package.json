@@ -1,5 +1,5 @@
 {
-  "name": "mcphub",
+  "name": "mcpberth",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
   "packageManager": "pnpm@11.29.0",
   "scripts": {
     "dev": "pnpm -r --parallel dev",
-    "build": "pnpm --filter @mcphub/web build && pnpm --filter @mcphub/server build",
+    "build": "pnpm --filter @mcpberth/web build && pnpm --filter @mcpberth/server build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "lint": "eslint . && prettier --check .",

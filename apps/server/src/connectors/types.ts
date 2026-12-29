@@ -1,4 +1,4 @@
-import type { OAuthStatus } from "@mcphub/shared";
+import type { OAuthStatus } from "@mcpberth/shared";
 import type { z } from "zod";
 
 export interface InstallContext {

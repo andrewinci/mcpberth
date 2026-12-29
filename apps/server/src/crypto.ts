@@ -34,5 +34,5 @@ export function sha256(value: string): string {
 }
 
 export function generateToken(): string {
-  return `mh_${Array.from({ length: 32 }, () => BASE62[randomInt(BASE62.length)]).join("")}`;
+  return `mb_${Array.from({ length: 32 }, () => BASE62[randomInt(BASE62.length)]).join("")}`;
 }

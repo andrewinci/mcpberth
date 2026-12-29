@@ -1,4 +1,4 @@
-import type { InstallDetail, TestResult } from "@mcphub/shared";
+import type { InstallDetail, TestResult } from "@mcpberth/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";

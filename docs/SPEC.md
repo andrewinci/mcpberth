@@ -1,10 +1,10 @@
-# mcphub — Specification
+# mcpberth — Specification
 
 Status: **draft v0.1** — to be approved before implementation starts.
 
 ## 1. Purpose
 
-mcphub is a self-hosted, multi-user **MCP proxy/aggregator**. Each user logs in via OIDC (or a password, for the admin),
+mcpberth is a self-hosted, multi-user **MCP proxy/aggregator**. Each user logs in via OIDC (or a password, for the admin),
 installs connectors ("MCPs") from a built-in catalog with one click, configures them in a
 web UI, and receives a **single MCP endpoint URL + bearer token** to paste into any LLM client
 (Claude, Cursor, ChatGPT, etc.). All tools from all of that user's installed MCPs are exposed
@@ -40,7 +40,7 @@ The first connector shipped is **Google Calendar**.
 
 ```
 ┌────────────┐  OIDC   ┌───────────────────────────────────────────────┐
-│  Browser   │◄───────►│  mcphub (Node 22, single process)             │
+│  Browser   │◄───────►│  mcpberth (Node 22, single process)             │
 │  (web UI)  │  /api   │                                               │
 └────────────┘         │  Fastify                                      │
                        │   ├─ /api/*        REST for the UI (session)  │
@@ -53,7 +53,7 @@ The first connector shipped is **Google Calendar**.
                        │   ├─ Connector registry (built-in catalog)    │
                        │   ├─ Aggregator: per-token tool namespace     │
                        │   ├─ Secret store (AES-256-GCM, SQLite)       │
-                       │   └─ Drizzle ORM → SQLite (/data/mcphub.db)   │
+                       │   └─ Drizzle ORM → SQLite (/data/mcpberth.db)   │
                        └───────────────────────────────────────────────┘
 ```
 
@@ -69,7 +69,7 @@ The first connector shipped is **Google Calendar**.
 
 ### 4.2 Repo layout
 ```
-mcphub/
+mcpberth/
   apps/server/          Fastify app, MCP endpoints, connectors
   apps/web/             React SPA
   packages/shared/      Zod schemas + types shared by server & web
@@ -85,12 +85,12 @@ mcphub/
 |---|---|
 | `users` | id, oidc_subject (unique per issuer), email, name, is_admin (derived at login), created_at, last_login_at |
 | `installs` | id, user_id, connector_id (catalog key, e.g. `google-calendar`), display_name, enabled, config_json (non-secret), created_at |
-| `install_secrets` | install_id, key, ciphertext (AES-256-GCM w/ `MCPHUB_ENCRYPTION_KEY`) — e.g. client_secret, refresh_token |
+| `install_secrets` | install_id, key, ciphertext (AES-256-GCM w/ `MCPBERTH_ENCRYPTION_KEY`) — e.g. client_secret, refresh_token |
 | `tokens` | id, user_id, name, token_hash (sha256), prefix (first 8 chars for display), last_used_at, created_at, revoked_at |
 | `oauth_states` | state, user_id, install_id, code_verifier, expires_at — short-lived, for connector OAuth flows |
 | `sessions` | handled by signed/encrypted cookie; no table in v1 |
 
-Tokens look like `mh_<32 random base62 chars>`. Only the hash is stored; the plaintext is shown once.
+Tokens look like `mb_<32 random base62 chars>`. Only the hash is stored; the plaintext is shown once.
 
 ## 6. Connector model
 
@@ -139,7 +139,7 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 
 ## 7. MCP endpoint behaviour
 
-- Auth: `Authorization: Bearer mh_…`. Invalid/revoked → `401` with `WWW-Authenticate: Bearer`.
+- Auth: `Authorization: Bearer mb_…`. Invalid/revoked → `401` with `WWW-Authenticate: Bearer`.
   `last_used_at` is updated (throttled to once/minute).
 - Each token resolves to a user; the **tool list is the union of tools of all the user's enabled installs**,
   built fresh per session (`tools/list_changed` notification is sent to live sessions when installs change).
@@ -148,7 +148,7 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 - Tool errors from connectors are returned as MCP tool results with `isError: true` and a human message;
   never raw stack traces.
 - Per-token rate limit (default 120 req/min) and a per-call timeout (default 30 s).
-- Server info: `name: "mcphub"`, version from package.json.
+- Server info: `name: "mcpberth"`, version from package.json.
 
 ## 8. Authentication (web UI)
 
@@ -201,7 +201,7 @@ GET    /healthz  (no auth)   GET /readyz (no auth)
 | Var | Required | Notes |
 |---|---|---|
 | `BASE_URL` | yes | Public URL, e.g. `https://mcp.example.com` |
-| `MCPHUB_ENCRYPTION_KEY` | yes | 32-byte base64; encrypts secrets at rest |
+| `MCPBERTH_ENCRYPTION_KEY` | yes | 32-byte base64; encrypts secrets at rest |
 | `SESSION_SECRET` | yes | ≥32 chars |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | no* | admin password login |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | no* | *one login method is required; discovery via `${OIDC_ISSUER}/.well-known/openid-configuration` |
@@ -217,14 +217,14 @@ Startup fails fast with a readable message if required vars are missing or malfo
 
 - Secrets encrypted at rest (AES-256-GCM, per-row random IV); never returned by the API after write.
 - Tokens hashed; constant-time compare; shown once.
-- CSRF: API mutations require `SameSite=Lax` cookie + custom header `X-Requested-With: mcphub`.
+- CSRF: API mutations require `SameSite=Lax` cookie + custom header `X-Requested-With: mcpberth`.
 - OAuth `state` + PKCE for both OIDC and connector flows; states expire in 10 min.
 - Non-root container, read-only filesystem except `/data`.
 - Dependency audit in CI (`pnpm audit --prod`, non-blocking warn in v1).
 
 ## 13. Delivery
 
-- **Docker**: multi-stage build; final image `ghcr.io/andrewinci/mcphub:{latest,sha-<short>,vX.Y.Z}`;
+- **Docker**: multi-stage build; final image `ghcr.io/andrewinci/mcpberth:{latest,sha-<short>,vX.Y.Z}`;
   `linux/amd64` + `linux/arm64`. `HEALTHCHECK` on `/healthz`.
 - **CI (GitHub Actions)**: on PR → lint, typecheck, test, docker build (no push). On push to `main` →
   same + push `latest` and `sha-*`. On tag `v*` → push semver tags. Uses `GITHUB_TOKEN` with

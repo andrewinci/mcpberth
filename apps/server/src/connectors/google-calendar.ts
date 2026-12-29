@@ -6,7 +6,8 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://www.googleapis.com/calendar/v3";
 const SCOPE = "https://www.googleapis.com/auth/calendar";
 
-const RECONNECT = "Google Calendar is disconnected. Open mcphub and click Connect on this install.";
+const RECONNECT =
+  "Google Calendar is disconnected. Open mcpberth and click Connect on this install.";
 
 const accessTokens = new Map<string, { token: string; refresh: string; expiresAt: number }>();
 
@@ -22,7 +23,7 @@ function credentials(ctx: InstallContext) {
   const clientId = ctx.config.client_id;
   const clientSecret = ctx.getSecret("client_secret");
   if (!clientId || !clientSecret) {
-    throw new ConnectorError("Set the Google OAuth client ID and client secret in mcphub first.");
+    throw new ConnectorError("Set the Google OAuth client ID and client secret in mcpberth first.");
   }
   return { client_id: String(clientId), client_secret: clientSecret };
 }
@@ -165,7 +166,7 @@ export const googleCalendar: Connector = {
   name: "Google Calendar",
   description: "List, search, create and update events, and find free time.",
   icon: "📅",
-  docsUrl: "https://github.com/andrewinci/mcphub/blob/main/docs/google-calendar.md",
+  docsUrl: "https://github.com/andrewinci/mcpberth/blob/main/docs/google-calendar.md",
   configSchema: z.object({
     client_id: z.string().trim().min(1).meta({ title: "OAuth client ID" }),
     client_secret: z.string().trim().min(1).meta({ title: "OAuth client secret", secret: true }),

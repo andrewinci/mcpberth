@@ -1,4 +1,4 @@
-import type { InstallStatus } from "@mcphub/shared";
+import type { InstallStatus } from "@mcpberth/shared";
 import { type ComponentProps, type ReactNode, useState } from "react";
 
 const variants = {

@@ -1,4 +1,4 @@
-import type { InstallStatus } from "@mcphub/shared";
+import type { InstallStatus } from "@mcpberth/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { configFields, connectors } from "../connectors/registry.js";
 import type { Connector, InstallContext } from "../connectors/types.js";

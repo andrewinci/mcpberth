@@ -34,14 +34,14 @@ export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch
   const ctx: AppContext = {
     env,
     db,
-    installs: new Installs(db, new SecretBox(env.MCPHUB_ENCRYPTION_KEY), options.fetch ?? fetch),
+    installs: new Installs(db, new SecretBox(env.MCPBERTH_ENCRYPTION_KEY), options.fetch ?? fetch),
     tokens: new Tokens(db),
     sessions: new Sessions(),
   };
 
   await app.register(secureSession, {
     key: Buffer.from(sha256(env.SESSION_SECRET), "hex"),
-    cookieName: "mcphub_session",
+    cookieName: "mcpberth_session",
     expiry: SESSION_SECONDS,
     cookie: {
       path: "/",

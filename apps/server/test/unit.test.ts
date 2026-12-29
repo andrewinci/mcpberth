@@ -6,7 +6,7 @@ import { RateLimiter } from "../src/mcp/rate-limit.js";
 
 const env = {
   BASE_URL: "https://mcp.example.com/",
-  MCPHUB_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
+  MCPBERTH_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
   SESSION_SECRET: "s".repeat(32),
   OIDC_ISSUER: "https://id.example.com",
   OIDC_CLIENT_ID: "id",
@@ -39,7 +39,7 @@ describe("env", () => {
 
 describe("crypto", () => {
   it("round-trips secrets and binds them to their row", () => {
-    const box = new SecretBox(env.MCPHUB_ENCRYPTION_KEY);
+    const box = new SecretBox(env.MCPBERTH_ENCRYPTION_KEY);
     const sealed = box.encrypt("hello", "a:key");
     expect(box.decrypt(sealed, "a:key")).toBe("hello");
     expect(box.encrypt("hello", "a:key")).not.toBe(sealed);
@@ -47,7 +47,7 @@ describe("crypto", () => {
   });
 
   it("generates tokens in the documented format", () => {
-    expect(generateToken()).toMatch(/^mh_[0-9A-Za-z]{32}$/);
+    expect(generateToken()).toMatch(/^mb_[0-9A-Za-z]{32}$/);
   });
 });
 

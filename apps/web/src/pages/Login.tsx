@@ -1,4 +1,4 @@
-import type { AuthMethods } from "@mcphub/shared";
+import type { AuthMethods } from "@mcpberth/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
@@ -18,7 +18,7 @@ export function Login() {
 
   return (
     <main className="mx-auto mt-32 max-w-sm space-y-4 p-4 text-center">
-      <Title>mcphub</Title>
+      <Title>mcpberth</Title>
       <ErrorText error={methods.error} />
       {methods.data?.password && (
         <form

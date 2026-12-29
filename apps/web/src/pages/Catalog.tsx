@@ -1,4 +1,4 @@
-import type { CatalogEntry, InstallDetail } from "@mcphub/shared";
+import type { CatalogEntry, InstallDetail } from "@mcpberth/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";

@@ -54,7 +54,7 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@mcphub/shared':
+      '@mcpberth/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@types/better-sqlite3':
@@ -78,7 +78,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@mcphub/shared':
+      '@mcpberth/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@tanstack/react-query':

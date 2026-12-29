@@ -6,5 +6,5 @@ export default defineConfig({
   target: "node22",
   // Keep the web build that lands in dist/public.
   clean: ["!public/**"],
-  noExternal: ["@mcphub/shared"],
+  noExternal: ["@mcpberth/shared"],
 });

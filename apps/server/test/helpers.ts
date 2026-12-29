@@ -20,10 +20,10 @@ export async function startApp(
 ) {
   const env = loadEnv({
     BASE_URL: "http://localhost:8080",
-    MCPHUB_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+    MCPBERTH_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
     SESSION_SECRET: "s".repeat(32),
     OIDC_ISSUER: issuer,
-    OIDC_CLIENT_ID: "mcphub",
+    OIDC_CLIENT_ID: "mcpberth",
     OIDC_CLIENT_SECRET: "secret",
     ADMIN_EMAILS: "alice@example.com",
     LOG_LEVEL: "silent",
@@ -61,7 +61,7 @@ export async function login({ url }: TestApp) {
         redirect: "manual",
         headers: {
           cookie,
-          "x-requested-with": "mcphub",
+          "x-requested-with": "mcpberth",
           ...(body === undefined ? {} : { "content-type": "application/json" }),
         },
         body: body === undefined ? undefined : JSON.stringify(body),

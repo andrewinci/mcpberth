@@ -1,5 +1,5 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { type AuthMethods, passwordLoginSchema } from "@mcphub/shared";
+import { type AuthMethods, passwordLoginSchema } from "@mcpberth/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import * as oidc from "openid-client";
@@ -70,7 +70,7 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post("/auth/password", async (request, reply) => {
     const { ADMIN_USERNAME: username, ADMIN_PASSWORD: password } = env;
     if (!username || !password) return reply.code(404).send({ error: "Not found" });
-    if (request.headers["x-requested-with"] !== "mcphub") {
+    if (request.headers["x-requested-with"] !== "mcpberth") {
       return reply.code(403).send({ error: "Missing X-Requested-With header" });
     }
     const retryAfter = attempts.hit(request.ip);

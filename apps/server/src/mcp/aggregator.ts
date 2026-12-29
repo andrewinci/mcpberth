@@ -54,7 +54,7 @@ export function listToolSummaries(installs: Installs, userId: string) {
 
 export function createMcpServer(userId: string, options: AggregatorOptions): Server {
   const server = new Server(
-    { name: "mcphub", version },
+    { name: "mcpberth", version },
     { capabilities: { tools: { listChanged: true } } },
   );
 
@@ -79,7 +79,7 @@ export function createMcpServer(userId: string, options: AggregatorOptions): Ser
     } catch (error) {
       if (error instanceof ConnectorError) return failure(error.message);
       options.logError(error, params.name);
-      return failure("The tool failed unexpectedly. Check the mcphub logs.");
+      return failure("The tool failed unexpectedly. Check the mcpberth logs.");
     } finally {
       clearTimeout(timer);
     }

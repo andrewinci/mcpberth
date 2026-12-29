@@ -8,7 +8,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build && pnpm --filter @mcphub/server deploy --prod --legacy /out
+RUN pnpm build && pnpm --filter @mcpberth/server deploy --prod --legacy /out
 
 FROM node:22-alpine
 ENV NODE_ENV=production DATA_DIR=/data PORT=8080

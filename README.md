@@ -1,4 +1,4 @@
-# mcphub
+# mcpberth
 
 Self-hosted multi-user MCP proxy: one URL + token per user, many connectors.
 
@@ -9,12 +9,12 @@ client. See [docs/SPEC.md](docs/SPEC.md) for the design.
 ## Try it
 
 ```sh
-docker run --rm -p 8080:8080 -v mcphub-data:/data \
+docker run --rm -p 8080:8080 -v mcpberth-data:/data \
   -e BASE_URL=http://localhost:8080 \
   -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD=change-me-please \
-  -e MCPHUB_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
+  -e MCPBERTH_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
   -e SESSION_SECRET="$(openssl rand -hex 32)" \
-  ghcr.io/andrewinci/mcphub:latest
+  ghcr.io/andrewinci/mcpberth:latest
 ```
 
 Then open <http://localhost:8080> and sign in. The keys above are new on every run, so keep them
@@ -24,13 +24,13 @@ fixed if you want stored connector secrets to survive a restart.
 
 ```sh
 cp .env.example .env   # fill it in, and remove DATA_DIR
-docker run -d --env-file .env -p 8080:8080 -v mcphub-data:/data \
-  --read-only --tmpfs /tmp ghcr.io/andrewinci/mcphub:latest
+docker run -d --env-file .env -p 8080:8080 -v mcpberth-data:/data \
+  --read-only --tmpfs /tmp ghcr.io/andrewinci/mcpberth:latest
 ```
 
 - Configure at least one login method: OIDC, `ADMIN_USERNAME` with `ADMIN_PASSWORD`, or both.
 - For OIDC, register `${BASE_URL}/auth/callback` as the redirect URI in your provider.
-- Keep `MCPHUB_ENCRYPTION_KEY` safe: stored connector secrets cannot be read without it.
+- Keep `MCPBERTH_ENCRYPTION_KEY` safe: stored connector secrets cannot be read without it.
 - Run a single instance. Terminate TLS in a reverse proxy, with response buffering off for `/mcp`
   and `/sse`.
 - Behind an identity-aware proxy, exempt `/mcp`, `/sse` and `/messages`; the token is the auth there.
@@ -39,7 +39,7 @@ docker run -d --env-file .env -p 8080:8080 -v mcphub-data:/data \
 | Variable                                              | Default | Notes                        |
 | ----------------------------------------------------- | ------- | ---------------------------- |
 | `BASE_URL`                                            |         | Required. Public URL         |
-| `MCPHUB_ENCRYPTION_KEY`                               |         | Required. 32 bytes, base64   |
+| `MCPBERTH_ENCRYPTION_KEY`                             |         | Required. 32 bytes, base64   |
 | `SESSION_SECRET`                                      |         | Required. At least 32 chars  |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` |         | OIDC login, set all or none  |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD`                    |         | Password login for one admin |
@@ -59,4 +59,4 @@ Releases: push a `vX.Y.Z` tag to publish a versioned image.
 server. For login through Vite, set `BASE_URL=http://localhost:5173`.
 
 `pnpm lint`, `pnpm typecheck`, `pnpm test`. After changing the schema, run
-`pnpm --filter @mcphub/server db:generate` and commit the migration.
+`pnpm --filter @mcpberth/server db:generate` and commit the migration.
