@@ -67,10 +67,13 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     return { user, row, connector };
   }
 
-  const hasSharedClient = (connector: Connector) => Boolean(installs.sharedClient(connector));
-  const fieldsOf = (connector: Connector) => configFields(connector, hasSharedClient(connector));
   const entry = (connector: Connector) =>
-    catalogEntry(env.BASE_URL, connector, hasSharedClient(connector));
+    catalogEntry(env.BASE_URL, connector, installs.unavailable(connector));
+
+  function requireAvailable(connector: Connector) {
+    const reason = installs.unavailable(connector);
+    if (reason) throw new HttpError(400, reason);
+  }
 
   function present(row: InstallRow, connector: Connector, slug: string): Install {
     return {
@@ -97,7 +100,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       config: row.configJson,
       secretsSet: installs
         .secretKeys(row.id)
-        .filter((key) => fieldsOf(connector).some((f) => f.secret && f.key === key)),
+        .filter((key) => configFields(connector).some((f) => f.secret && f.key === key)),
       tools,
       connector: entry(connector),
     };
@@ -128,6 +131,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     const body = parse(createInstallSchema, request.body);
     const connector = connectors.get(body.connectorId);
     if (!connector) throw new HttpError(404, "Unknown connector");
+    requireAvailable(connector);
 
     const names = new Set(installs.list(user.id).map((row) => row.displayName));
     let displayName = body.displayName ?? connector.name;
@@ -156,7 +160,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
   app.patch<ById>("/api/installs/:id", async (request) => {
     const { user, row, connector } = requireInstall(request);
     const body = parse(updateInstallSchema, request.body);
-    const fields = fieldsOf(connector);
+    const fields = configFields(connector);
     const config = { ...row.configJson };
     const secrets: Record<string, string | null> = {};
     let credentialsChanged = false;
@@ -186,21 +190,10 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
             credentialsChanged = true;
           }
         } else {
-          if ((field.required || field.oauthClient) && value !== config[field.key]) {
-            credentialsChanged = true;
-          }
+          if (field.required && value !== config[field.key]) credentialsChanged = true;
           if (value === undefined) delete config[field.key];
           else config[field.key] = value;
         }
-      }
-
-      const client = fields.filter((f) => f.oauthClient);
-      const given = client.filter((f) => values[f.key] !== undefined);
-      if (given.length > 0 && given.length < client.length) {
-        throw new HttpError(
-          400,
-          `Set both ${client.map((f) => f.label).join(" and ")}, or neither`,
-        );
       }
     }
 
@@ -231,6 +224,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.post<ById>("/api/installs/:id/test", async (request) => {
     const { row, connector } = requireInstall(request);
+    requireAvailable(connector);
     if (!connector.healthcheck) return { ok: true, message: "Nothing to test" };
     try {
       await connector.healthcheck(installs.context(row, AbortSignal.timeout(env.TOOL_TIMEOUT_MS)));
@@ -245,6 +239,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get<ById>("/api/installs/:id/oauth/start", async (request, reply) => {
     const { user, row, connector } = requireInstall(request);
     if (!connector.oauth) throw new HttpError(400, "This connector does not use OAuth");
+    requireAvailable(connector);
     const state = oidc.randomState();
     const codeVerifier = oidc.randomPKCECodeVerifier();
     let url: URL;

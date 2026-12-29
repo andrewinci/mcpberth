@@ -16,7 +16,7 @@ export const createTokenSchema = z.object({
 });
 
 export type OAuthStatus = "connected" | "disconnected" | "error";
-export type InstallStatus = OAuthStatus | "ready" | "needs_config" | "disabled";
+export type InstallStatus = OAuthStatus | "ready" | "needs_config" | "disabled" | "unavailable";
 
 export interface Me {
   id: string;
@@ -33,8 +33,6 @@ export interface ConfigField {
   description?: string;
   required: boolean;
   secret: boolean;
-  /** Overrides the operator's OAuth client. */
-  oauthClient: boolean;
 }
 
 export interface CatalogEntry {
@@ -45,8 +43,8 @@ export interface CatalogEntry {
   docsUrl?: string;
   fields: ConfigField[];
   oauthRedirectUri?: string;
-  /** The operator supplies an OAuth client, so users need not bring one. */
-  sharedOAuthClient: boolean;
+  /** Why the server's configuration prevents using this connector. */
+  unavailable?: string;
 }
 
 export interface Install {

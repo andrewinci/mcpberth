@@ -1,6 +1,6 @@
 import type { InstallStatus } from "@mcpberth/shared";
 import { and, asc, eq } from "drizzle-orm";
-import { configFields, connectors } from "../connectors/registry.js";
+import { configFields, connectors, unavailableReason } from "../connectors/registry.js";
 import type { Connector, InstallContext, OAuthClient } from "../connectors/types.js";
 import type { SecretBox } from "../crypto.js";
 import type { Db } from "../db/index.js";
@@ -24,8 +24,8 @@ export class Installs {
     private readonly sharedClients: Record<string, OAuthClient>,
   ) {}
 
-  sharedClient(connector: Connector | undefined): OAuthClient | undefined {
-    return connector?.oauth && this.sharedClients[connector.oauth.provider];
+  unavailable(connector: Connector): string | undefined {
+    return unavailableReason(connector, this.sharedClients);
   }
 
   list(userId: string): InstallRow[] {
@@ -108,7 +108,7 @@ export class Installs {
   context(row: InstallRow, signal: AbortSignal): InstallContext {
     return {
       installId: row.id,
-      sharedClient: this.sharedClient(connectors.get(row.connectorId)),
+      oauthClient: this.sharedClients[connectors.get(row.connectorId)?.oauth?.provider ?? ""],
       config: row.configJson,
       getSecret: (key) => this.getSecret(row.id, key),
       setSecret: (key, value) => this.setSecret(row.id, key, value),
@@ -118,9 +118,10 @@ export class Installs {
   }
 
   status(row: InstallRow, connector: Connector): InstallStatus {
+    if (this.unavailable(connector)) return "unavailable";
     if (!row.enabled) return "disabled";
     const secrets = new Set(this.secretKeys(row.id));
-    const missing = configFields(connector, Boolean(this.sharedClient(connector))).some(
+    const missing = configFields(connector).some(
       (field) =>
         field.required &&
         (field.secret ? !secrets.has(field.key) : row.configJson[field.key] === undefined),
@@ -134,13 +135,15 @@ export class Installs {
     }
   }
 
-  /** Installs whose connector still exists in the catalog. */
+  /** Enabled installs whose connector can be used. */
   active(userId: string) {
     const rows = this.list(userId);
     const slugs = this.slugs(rows);
     return rows.flatMap((row) => {
       const connector = connectors.get(row.connectorId);
-      return connector && row.enabled ? [{ row, connector, slug: slugs.get(row.id)! }] : [];
+      return connector && row.enabled && !this.unavailable(connector)
+        ? [{ row, connector, slug: slugs.get(row.id)! }]
+        : [];
     });
   }
 }

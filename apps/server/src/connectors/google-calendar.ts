@@ -19,20 +19,11 @@ interface TokenResponse {
   error_description?: string;
 }
 
-/** The install's own OAuth client, falling back to the operator's. */
 function credentials(ctx: InstallContext) {
-  const clientId = ctx.config.client_id;
-  const clientSecret = ctx.getSecret("client_secret");
-  if (clientId && clientSecret) {
-    return { client_id: String(clientId), client_secret: clientSecret };
+  if (!ctx.oauthClient) {
+    throw new ConnectorError("Google connectors are not configured on this mcpberth server.");
   }
-  if (!clientId && !clientSecret && ctx.sharedClient) {
-    return {
-      client_id: ctx.sharedClient.clientId,
-      client_secret: ctx.sharedClient.clientSecret,
-    };
-  }
-  throw new ConnectorError("Set the Google OAuth client ID and client secret in mcpberth first.");
+  return { client_id: ctx.oauthClient.clientId, client_secret: ctx.oauthClient.clientSecret };
 }
 
 /** A refresh token only works with the client that issued it. */
@@ -182,18 +173,6 @@ export const googleCalendar: Connector = {
   icon: "📅",
   docsUrl: "https://github.com/andrewinci/mcpberth/blob/main/docs/google-calendar.md",
   configSchema: z.object({
-    client_id: z
-      .string()
-      .trim()
-      .min(1)
-      .optional()
-      .meta({ title: "OAuth client ID", oauthClient: true }),
-    client_secret: z
-      .string()
-      .trim()
-      .min(1)
-      .optional()
-      .meta({ title: "OAuth client secret", secret: true, oauthClient: true }),
     default_calendar_id: z
       .string()
       .optional()

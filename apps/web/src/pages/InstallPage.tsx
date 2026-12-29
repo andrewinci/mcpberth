@@ -3,21 +3,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import {
-  Button,
-  buttonClass,
-  Card,
-  CopyBlock,
-  ErrorText,
-  Input,
-  StatusBadge,
-  Title,
-} from "../components/ui";
+import { Unavailable } from "../components/Unavailable";
+import { Button, buttonClass, Card, ErrorText, Input, StatusBadge, Title } from "../components/ui";
 
 const oauthMessages: Record<string, string> = {
   connected: "Account connected.",
   denied: "Authorization was cancelled.",
-  failed: "Connecting failed. Check the client ID and secret, then try again.",
+  failed: "Connecting failed. Try again, or ask your administrator to check the Google client.",
 };
 
 export function InstallPage() {
@@ -91,28 +83,6 @@ function InstallView({ install }: { install: InstallDetail }) {
     );
   }
 
-  const shared = connector.sharedOAuthClient;
-  const ownClient = connector.fields.some(
-    (f) => f.oauthClient && (install.config[f.key] ?? install.secretsSet.includes(f.key)),
-  );
-  const useSharedClient = () =>
-    update.mutate(
-      {
-        config: Object.fromEntries(
-          connector.fields.filter((f) => f.oauthClient).map((f) => [f.key, null]),
-        ),
-      },
-      {
-        onSuccess: () =>
-          setValues((current) => ({
-            ...current,
-            ...Object.fromEntries(
-              connector.fields.filter((f) => f.oauthClient).map((f) => [f.key, ""]),
-            ),
-          })),
-      },
-    );
-
   const renderField = (field: ConfigField) => {
     const stored = field.secret && install.secretsSet.includes(field.key);
     const set = (value: string | boolean) =>
@@ -143,26 +113,6 @@ function InstallView({ install }: { install: InstallDetail }) {
     );
   };
 
-  const redirectHelp = connector.oauthRedirectUri && (
-    <div className="text-sm">
-      <p className="mb-1">
-        Add this redirect URI to your OAuth client
-        {connector.docsUrl && (
-          <>
-            {" "}
-            (
-            <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="underline">
-              setup guide
-            </a>
-            )
-          </>
-        )}
-        :
-      </p>
-      <CopyBlock text={connector.oauthRedirectUri} />
-    </div>
-  );
-
   const oauth = params.get("oauth");
 
   return (
@@ -175,34 +125,16 @@ function InstallView({ install }: { install: InstallDetail }) {
       </div>
       {oauth && <p className="text-sm font-medium">{oauthMessages[oauth]}</p>}
 
+      {connector.unavailable && <Unavailable connector={connector} />}
+
       <Card>
         <h2 className="mb-3 font-medium">Settings</h2>
-        {shared && !ownClient && (
-          <p className="mb-3 text-sm">Click Connect below to link your account.</p>
-        )}
         <form onSubmit={save} className="space-y-3">
-          {!shared && redirectHelp}
           <label className="block text-sm">
             Name
             <Input required value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          {connector.fields.filter((f) => !(shared && f.oauthClient)).map(renderField)}
-          {shared && (
-            <details open={ownClient}>
-              <summary className="cursor-pointer text-sm">
-                Advanced: use your own OAuth client
-              </summary>
-              <div className="mt-3 space-y-3">
-                {redirectHelp}
-                {connector.fields.filter((f) => f.oauthClient).map(renderField)}
-                {ownClient && (
-                  <Button variant="outline" onClick={useSharedClient}>
-                    Use the shared client instead
-                  </Button>
-                )}
-              </div>
-            </details>
-          )}
+          {connector.fields.map(renderField)}
           <ErrorText error={update.error} />
           <Button type="submit" disabled={update.isPending}>
             Save
@@ -213,6 +145,7 @@ function InstallView({ install }: { install: InstallDetail }) {
       <Card>
         <div className="flex flex-wrap items-center gap-2">
           {connector.oauthRedirectUri &&
+            !connector.unavailable &&
             (install.status === "connected" ? (
               <Button variant="outline" onClick={() => disconnect.mutate()}>
                 Disconnect
@@ -224,7 +157,11 @@ function InstallView({ install }: { install: InstallDetail }) {
                 </a>
               )
             ))}
-          <Button variant="outline" disabled={test.isPending} onClick={() => test.mutate()}>
+          <Button
+            variant="outline"
+            disabled={test.isPending || Boolean(connector.unavailable)}
+            onClick={() => test.mutate()}
+          >
             Test
           </Button>
           <label className="ml-auto flex items-center gap-2 text-sm">
@@ -252,7 +189,9 @@ function InstallView({ install }: { install: InstallDetail }) {
 
       <Card>
         <h2 className="mb-2 font-medium">Tools</h2>
-        {install.tools.length === 0 && <p className="text-sm">No tools while disabled.</p>}
+        {install.tools.length === 0 && (
+          <p className="text-sm">No tools while disabled or unavailable.</p>
+        )}
         <ul className="space-y-1 text-sm">
           {install.tools.map((tool) => (
             <li key={tool.name}>

@@ -2,7 +2,8 @@ import type { CatalogEntry, InstallDetail } from "@mcpberth/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
-import { Button, Card, ErrorText, Title } from "../components/ui";
+import { Button, Card, ErrorText, StatusBadge, Title } from "../components/ui";
+import { Unavailable } from "../components/Unavailable";
 
 export function Catalog() {
   const navigate = useNavigate();
@@ -28,11 +29,17 @@ export function Catalog() {
         {catalog.data?.map((connector) => (
           <Card key={connector.id}>
             <div className="text-3xl">{connector.icon}</div>
-            <h2 className="mt-2 font-medium">{connector.name}</h2>
+            <h2 className="mt-2 font-medium">
+              {connector.name} {connector.unavailable && <StatusBadge status="unavailable" />}
+            </h2>
             <p className="mb-3 text-sm text-neutral-500">{connector.description}</p>
-            <Button disabled={install.isPending} onClick={() => install.mutate(connector.id)}>
-              Install
-            </Button>
+            {connector.unavailable ? (
+              <Unavailable connector={connector} />
+            ) : (
+              <Button disabled={install.isPending} onClick={() => install.mutate(connector.id)}>
+                Install
+              </Button>
+            )}
           </Card>
         ))}
       </div>

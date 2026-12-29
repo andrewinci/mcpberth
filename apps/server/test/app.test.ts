@@ -11,6 +11,8 @@ let provider: Awaited<ReturnType<typeof startOidc>>;
 let server: TestApp;
 let google: { refreshError?: string; calls: { url: string; body?: string }[] };
 
+const googleEnv = { GOOGLE_CLIENT_ID: "shared-id", GOOGLE_CLIENT_SECRET: "shared-secret" };
+
 const fakeGoogle: typeof fetch = async (input, init) => {
   const url = String(input);
   google.calls.push({ url, body: init?.body?.toString() });
@@ -25,7 +27,7 @@ const fakeGoogle: typeof fetch = async (input, init) => {
 beforeAll(async () => {
   provider = await startOidc();
   google = { calls: [] };
-  server = await startApp(provider.oidc.issuer.url!, { fetch: fakeGoogle });
+  server = await startApp(provider.oidc.issuer.url!, { fetch: fakeGoogle, env: googleEnv });
 });
 
 afterAll(async () => {
@@ -166,16 +168,9 @@ describe("Google Calendar", () => {
       connectorId: "google-calendar",
     });
     const path = `/api/installs/${created.id}`;
-    expect(created.status).toBe("needs_config");
-
-    const saved = await user.request(path, "PATCH", {
-      config: { client_id: "cid", client_secret: "topsecret" },
-    });
-    expect(saved.body).toMatchObject({ status: "disconnected", secretsSet: ["client_secret"] });
-    expect(JSON.stringify(saved.body)).not.toContain("topsecret");
-    expect(JSON.stringify(server.db.select().from(installSecrets).all())).not.toContain(
-      "topsecret",
-    );
+    expect(created.status).toBe("disconnected");
+    expect(JSON.stringify(created)).not.toContain("shared-secret");
+    expect((await user.request(path, "PATCH", { config: { client_id: "mine" } })).status).toBe(400);
 
     const start = await user.request(`${path}/oauth/start`);
     const authorize = new URL(start.location!);
@@ -188,8 +183,7 @@ describe("Google Calendar", () => {
     expect((await user.request(path)).body.status).toBe("connected");
     expect((await user.request(`${path}/test`, "POST")).body.ok).toBe(true);
 
-    // Saving without retyping the secret keeps both it and the connection.
-    await user.request(path, "PATCH", { config: { client_id: "cid", client_secret: "" } });
+    await user.request(path, "PATCH", { config: { timezone: "" } });
     expect((await user.request(path)).body.status).toBe("connected");
 
     const { body: token } = await user.request("/api/tokens", "POST", { name: "t" });
@@ -201,6 +195,9 @@ describe("Google Calendar", () => {
       arguments: { summary: "s", start: "2026-01-01T10:00:00", end: "2026-01-01T11:00:00" },
     });
     expect(event.isError).toBeFalsy();
+    expect(JSON.stringify(server.db.select().from(installSecrets).all())).not.toContain(
+      '"refresh"',
+    );
     expect(JSON.parse(google.calls.at(-1)!.body!).start).toEqual({
       dateTime: "2026-01-01T10:00:00",
       timeZone: "Europe/London",
@@ -325,47 +322,33 @@ describe("monitoring", () => {
   });
 });
 
-describe("shared Google OAuth client", () => {
-  it("connects with no user credentials, and tracks which client issued the token", async () => {
-    google.refreshError = undefined;
-    const app = await startApp(provider.oidc.issuer.url!, {
-      fetch: fakeGoogle,
-      env: { GOOGLE_CLIENT_ID: "shared-id", GOOGLE_CLIENT_SECRET: "shared-secret" },
-    });
-    const user = await login(app);
-    const { body: created } = await user.request("/api/installs", "POST", {
-      connectorId: "google-calendar",
-    });
-    const path = `/api/installs/${created.id}`;
-    expect(created.status).toBe("disconnected");
-    expect(created.connector.sharedOAuthClient).toBe(true);
-    expect(JSON.stringify(created)).not.toContain("shared-secret");
+describe("Google client configuration", () => {
+  const install = { connectorId: "google-calendar" };
 
-    const connectAccount = async () => {
-      const start = await user.request(`${path}/oauth/start`);
-      const authorize = new URL(start.location!);
-      const state = authorize.searchParams.get("state");
-      await user.request(`/oauth/callback/google?code=abc&state=${state}`);
-      return authorize.searchParams.get("client_id");
-    };
-    expect(await connectAccount()).toBe("shared-id");
+  it("marks Google connectors unavailable without it", async () => {
+    const app = await startApp(provider.oidc.issuer.url!);
+    const user = await login(app);
+    const { body: catalog } = await user.request("/api/catalog");
+    const byId = Object.fromEntries(catalog.map((c: { id: string }) => [c.id, c]));
+    expect(byId["google-calendar"].unavailable).toContain("GOOGLE_CLIENT_ID");
+    expect(byId.echo.unavailable).toBeUndefined();
+    const refused = await user.request("/api/installs", "POST", install);
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toContain("GOOGLE_CLIENT_SECRET");
+    await app.app.close();
+  });
+
+  it("requires reconnecting after the client changes", async () => {
+    google.refreshError = undefined;
+    const app = await startApp(provider.oidc.issuer.url!, { fetch: fakeGoogle, env: googleEnv });
+    const user = await login(app);
+    const { body: created } = await user.request("/api/installs", "POST", install);
+    const path = `/api/installs/${created.id}`;
+    const start = await user.request(`${path}/oauth/start`);
+    const state = new URL(start.location!).searchParams.get("state");
+    await user.request(`/oauth/callback/google?code=abc&state=${state}`);
     expect((await user.request(path)).body.status).toBe("connected");
 
-    const half = await user.request(path, "PATCH", { config: { client_id: "mine" } });
-    expect(half.status).toBe(400);
-    const own = await user.request(path, "PATCH", {
-      config: { client_id: "mine", client_secret: "my-secret" },
-    });
-    expect(own.body.status).toBe("disconnected");
-    expect(await connectAccount()).toBe("mine");
-
-    const back = await user.request(path, "PATCH", {
-      config: { client_id: null, client_secret: null },
-    });
-    expect(back.body).toMatchObject({ status: "disconnected", secretsSet: [] });
-    await connectAccount();
-
-    // The operator switching clients must not leave installs looking connected.
     app.db.delete(installSecrets).where(eq(installSecrets.key, "oauth_client_id")).run();
     expect((await user.request(path)).body.status).toBe("disconnected");
     await app.app.close();

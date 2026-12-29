@@ -1,11 +1,8 @@
 # Connecting Google Calendar
 
-There are two ways to provide the Google Cloud OAuth client:
-
-- **Shared (recommended for self-hosting):** the operator sets `GOOGLE_CLIENT_ID` and
-  `GOOGLE_CLIENT_SECRET`. Users only click **Install**, then **Connect**.
-- **Per user:** each user enters their own client on the install page. With a shared client set, this
-  is under **Advanced**.
+The operator provides one Google Cloud OAuth client for all users through the `GOOGLE_CLIENT_ID`
+and `GOOGLE_CLIENT_SECRET` environment variables. Without them, Google connectors show as
+unavailable. With them, users only click **Install**, then **Connect**.
 
 ## Create the OAuth client
 
@@ -15,8 +12,7 @@ There are two ways to provide the Google Cloud OAuth client:
 4. Create an OAuth client of type **Web application**.
 5. Add the redirect URI `${BASE_URL}/oauth/callback/google`. Google requires https except on
    `localhost`.
-6. Set the client ID and secret as environment variables and restart, or paste them into the install
-   page, **Save**, then **Connect**.
+6. Set the client ID and secret as environment variables and restart mcpberth.
 
 ## Consent screen
 

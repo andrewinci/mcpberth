@@ -2,14 +2,13 @@ import type { CatalogEntry, ConfigField } from "@mcpberth/shared";
 import { z } from "zod";
 import { echo } from "./echo.js";
 import { googleCalendar } from "./google-calendar.js";
-import type { Connector } from "./types.js";
+import type { Connector, OAuthClient } from "./types.js";
 
 export const connectors: ReadonlyMap<string, Connector> = new Map(
   [googleCalendar, echo].map((connector) => [connector.id, connector]),
 );
 
-/** With a shared client, the fields overriding it become optional. */
-export function configFields(connector: Connector, hasSharedClient: boolean): ConfigField[] {
+export function configFields(connector: Connector): ConfigField[] {
   return Object.entries(connector.configSchema.shape).map(([key, field]) => {
     const schema = field as z.ZodType;
     const optional = schema instanceof z.ZodOptional;
@@ -18,7 +17,6 @@ export function configFields(connector: Connector, hasSharedClient: boolean): Co
       title?: string;
       description?: string;
       secret?: boolean;
-      oauthClient?: boolean;
     };
     const inner = optional ? (schema.unwrap() as z.ZodType) : schema;
     return {
@@ -31,8 +29,7 @@ export function configFields(connector: Connector, hasSharedClient: boolean): Co
           : inner instanceof z.ZodBoolean
             ? "boolean"
             : "string",
-      required: meta.oauthClient ? !hasSharedClient : !optional,
-      oauthClient: meta.oauthClient === true,
+      required: !optional,
       secret: meta.secret === true,
     };
   });
@@ -42,10 +39,25 @@ export function redirectUri(baseUrl: string, connector: Connector): string {
   return `${baseUrl}/oauth/callback/${connector.oauth!.provider}`;
 }
 
+/** Environment variables that configure each OAuth provider. */
+const providerEnv: Record<string, string[]> = {
+  google: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+};
+
+/** Why the connector cannot be used on this server, if it cannot. */
+export function unavailableReason(
+  connector: Connector,
+  clients: Record<string, OAuthClient>,
+): string | undefined {
+  const provider = connector.oauth?.provider;
+  if (!provider || clients[provider]) return undefined;
+  return `To enable this connector, set the ${providerEnv[provider]!.join(" and ")} environment variables and restart mcpberth.`;
+}
+
 export function catalogEntry(
   baseUrl: string,
   connector: Connector,
-  hasSharedClient: boolean,
+  unavailable: string | undefined,
 ): CatalogEntry {
   return {
     id: connector.id,
@@ -53,8 +65,8 @@ export function catalogEntry(
     description: connector.description,
     icon: connector.icon,
     docsUrl: connector.docsUrl,
-    fields: configFields(connector, hasSharedClient),
-    sharedOAuthClient: hasSharedClient,
+    fields: configFields(connector),
+    unavailable,
     oauthRedirectUri: connector.oauth ? redirectUri(baseUrl, connector) : undefined,
   };
 }

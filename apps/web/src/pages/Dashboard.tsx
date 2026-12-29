@@ -39,7 +39,7 @@ export function Dashboard({ me }: { me: Me }) {
   const failures = stats.reduce((sum, tool) => sum + tool.failures, 0);
   const totalMs = stats.reduce((sum, tool) => sum + tool.avgMs * tool.calls, 0);
   const attention = installs.data?.filter((i) =>
-    ["needs_config", "disconnected", "error"].includes(i.status),
+    ["needs_config", "disconnected", "error", "unavailable"].includes(i.status),
   ).length;
   const needsConnector = installs.data?.length === 0;
   const needsToken = tokens.data?.length === 0;

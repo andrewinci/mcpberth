@@ -8,7 +8,7 @@ export interface OAuthClient {
 
 export interface InstallContext {
   /** The operator's OAuth client for this connector's provider, if configured. */
-  sharedClient?: OAuthClient;
+  oauthClient?: OAuthClient;
   installId: string;
   /** Non-secret config values. */
   config: Record<string, string | number | boolean>;
@@ -43,13 +43,13 @@ export interface Connector {
   description: string;
   icon: string;
   docsUrl?: string;
-  /**
-   * Fields with `.meta({ secret: true })` are encrypted and write-only. Fields with
-   * `.meta({ oauthClient: true })` override the shared OAuth client: set all of them or none.
-   */
+  /** Fields with `.meta({ secret: true })` are encrypted and write-only. */
   configSchema: z.ZodObject;
   oauth?: {
-    /** Connectors of one provider share a redirect URI and the operator's OAuth client. */
+    /**
+     * Connectors of one provider share a redirect URI and the operator's OAuth client, and are
+     * unavailable without it.
+     */
     provider: string;
     authorize(
       ctx: InstallContext,

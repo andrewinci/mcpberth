@@ -51,6 +51,7 @@ const badges: Record<InstallStatus, [string, string]> = {
   disconnected: ["Not connected", "bg-amber-100 text-amber-800"],
   needs_config: ["Needs setup", "bg-amber-100 text-amber-800"],
   error: ["Error", "bg-red-100 text-red-800"],
+  unavailable: ["Unavailable", "bg-neutral-200 text-neutral-700"],
   disabled: ["Disabled", "bg-neutral-200 text-neutral-700"],
 };
 

@@ -36,22 +36,22 @@ docker run -d --env-file .env -p 8080:8080 -v mcpberth-data:/data \
 - Behind an identity-aware proxy, exempt `/mcp`, `/sse` and `/messages`; the token is the auth there.
 - With no `ALLOWED_EMAILS` or `ALLOWED_EMAIL_DOMAINS`, anyone your provider accepts can sign in.
 
-| Variable                                              | Default | Notes                        |
-| ----------------------------------------------------- | ------- | ---------------------------- |
-| `BASE_URL`                                            |         | Required. Public URL         |
-| `MCPBERTH_ENCRYPTION_KEY`                             |         | Required. 32 bytes, base64   |
-| `SESSION_SECRET`                                      |         | Required. At least 32 chars  |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` |         | OIDC login, set all or none  |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD`                    |         | Password login for one admin |
-| `ADMIN_EMAILS`, `ALLOWED_EMAILS`                      |         | Comma-separated              |
-| `ALLOWED_EMAIL_DOMAINS`                               |         | Comma-separated              |
-| `DATA_DIR`                                            | `/data` | SQLite database location     |
-| `PORT`                                                | `8080`  |                              |
-| `LOG_LEVEL`                                           | `info`  |                              |
-| `RATE_LIMIT_PER_MINUTE`                               | `120`   | MCP requests per token       |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`            |         | Shared Google OAuth client   |
-| `METRICS_TOKEN`                                       |         | Enables `/metrics`           |
-| `TOOL_TIMEOUT_MS`                                     | `30000` | Per tool call                |
+| Variable                                              | Default | Notes                          |
+| ----------------------------------------------------- | ------- | ------------------------------ |
+| `BASE_URL`                                            |         | Required. Public URL           |
+| `MCPBERTH_ENCRYPTION_KEY`                             |         | Required. 32 bytes, base64     |
+| `SESSION_SECRET`                                      |         | Required. At least 32 chars    |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` |         | OIDC login, set all or none    |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD`                    |         | Password login for one admin   |
+| `ADMIN_EMAILS`, `ALLOWED_EMAILS`                      |         | Comma-separated                |
+| `ALLOWED_EMAIL_DOMAINS`                               |         | Comma-separated                |
+| `DATA_DIR`                                            | `/data` | SQLite database location       |
+| `PORT`                                                | `8080`  |                                |
+| `LOG_LEVEL`                                           | `info`  |                                |
+| `RATE_LIMIT_PER_MINUTE`                               | `120`   | MCP requests per token         |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`            |         | Required for Google connectors |
+| `METRICS_TOKEN`                                       |         | Enables `/metrics`             |
+| `TOOL_TIMEOUT_MS`                                     | `30000` | Per tool call                  |
 
 Releases: push a `vX.Y.Z` tag to publish a versioned image.
 
