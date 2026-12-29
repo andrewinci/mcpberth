@@ -65,7 +65,6 @@ export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch
     db,
     installs: new Installs(db, new SecretBox(env.MCPBERTH_ENCRYPTION_KEY), options.fetch ?? fetch, {
       oauthClients: oauthClients(env),
-      allowedServers: env.OPENCODE_URLS,
       telegramApp: telegramApp(env),
     }),
     tokens: new Tokens(db),

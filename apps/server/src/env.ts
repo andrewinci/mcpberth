@@ -53,16 +53,6 @@ const schema = z
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
-    OPENCODE_URLS: z
-      .string()
-      .default("")
-      .transform((value) =>
-        value
-          .split(",")
-          .map((url) => url.trim().replace(/\/+$/, ""))
-          .filter(Boolean),
-      )
-      .pipe(z.array(httpUrl)),
     TELEGRAM_API_ID: z.coerce.number().int().positive().optional(),
     TELEGRAM_API_HASH: z.string().min(1).optional(),
     METRICS_TOKEN: z.string().min(16).optional(),

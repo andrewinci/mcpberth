@@ -12,7 +12,6 @@ function context(overrides: Partial<InstallContext> = {}) {
   const ctx: InstallContext = {
     installId: "test",
     config: {},
-    allowedServers: ["http://code.internal:4096"],
     getSecret: (key) => secrets[key],
     setSecret: () => {},
     signal: AbortSignal.timeout(5_000),
@@ -75,8 +74,8 @@ it("escapes Drive search text", () => {
 });
 
 describe("OpenCode", () => {
-  it("authenticates against an allowed server and refuses redirects", async () => {
-    const { ctx, calls } = context();
+  it("authenticates against the user's server and refuses redirects", async () => {
+    const { ctx, calls } = context({ config: { server_url: "http://code.internal:4096/" } });
     await run(opencode, ctx, "list_sessions", {});
     expect(calls[0]!.url).toMatch(/^http:\/\/code\.internal:4096\/api\/session\?/);
     expect(calls[0]!.init).toMatchObject({
@@ -85,10 +84,21 @@ describe("OpenCode", () => {
     });
   });
 
-  it("never calls a server the operator did not list", async () => {
-    const { ctx, calls } = context({ config: { server_url: "http://169.254.169.254" } });
-    await expect(run(opencode, ctx, "list_projects", {})).rejects.toThrow("OPENCODE_URLS");
-    expect(calls).toEqual([]);
+  it("requires a plain http server URL", async () => {
+    const url = opencode.configSchema.shape.server_url!;
+    for (const bad of [
+      "",
+      "code.internal",
+      "file:///etc/passwd",
+      "http://user:pw@code.internal",
+      "http://code.internal/admin?x=",
+      "http://code.internal/admin#",
+    ]) {
+      expect(url.safeParse(bad).success, bad).toBe(false);
+      const { ctx, calls } = context({ config: { server_url: bad } });
+      await expect(run(opencode, ctx, "list_projects", {})).rejects.toThrow("server URL");
+      expect(calls).toEqual([]);
+    }
   });
 
   it("keeps a transcript short", () => {

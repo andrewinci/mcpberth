@@ -18,15 +18,12 @@ export interface OAuthClient {
 export interface ConnectorSettings {
   telegramApp?: TelegramApp;
   oauthClients: Record<string, OAuthClient>;
-  allowedServers: string[];
 }
 
 export interface InstallContext {
   telegramApp?: TelegramApp;
   /** The operator's OAuth client for this connector's provider, if configured. */
   oauthClient?: OAuthClient;
-  /** Server addresses the operator allows connectors to call. */
-  allowedServers: string[];
   installId: string;
   /** Non-secret config values. */
   config: Record<string, string | number | boolean>;
@@ -66,8 +63,6 @@ export interface Connector {
   /** Short points that set this connector apart, shown in the catalog. */
   highlights?: string[];
   docsUrl?: string;
-  /** Talks to servers the operator lists, and is unavailable without any. */
-  usesAllowedServers?: boolean;
   /**
    * Fields with `.meta({ secret: true })` are encrypted and write-only. Fields with
    * `.meta({ dynamicOptions: true })` are picked from `options()`.

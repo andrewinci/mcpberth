@@ -14,13 +14,11 @@ commands on that machine, within OpenCode's own permission settings.
    OPENCODE_PASSWORD=choose-a-long-one opencode serve --hostname 0.0.0.0 --port 4096
    ```
 
-2. Tell mcpberth which servers users may connect to, comma-separated, and restart it:
+2. Install **OpenCode** from the **Connectors** page, then enter the server URL and password.
 
-   ```sh
-   OPENCODE_URLS=http://opencode.internal:4096
-   ```
-
-3. Install **OpenCode** from the **Connectors** page and enter the password.
+The URL must be reachable from mcpberth, not just from your browser. Each user sets their own, so
+anyone who can sign in can make mcpberth send requests to hosts on its network. Only let in people
+you trust with that.
 
 Use https or a private network: the password is sent with every request.
 

@@ -65,9 +65,7 @@ export function unavailableReason(
       ? ["TELEGRAM_API_ID", "TELEGRAM_API_HASH"]
       : provider && !settings.oauthClients[provider]
         ? providerEnv[provider]!
-        : connector.usesAllowedServers && settings.allowedServers.length === 0
-          ? ["OPENCODE_URLS"]
-          : undefined;
+        : undefined;
   if (!missing) return undefined;
   const noun = missing.length > 1 ? "variables" : "variable";
   return `To enable this connector, set the ${missing.join(" and ")} environment ${noun} and restart mcpberth.`;

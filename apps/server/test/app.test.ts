@@ -404,7 +404,7 @@ describe("Google client configuration", () => {
     expect(byId["google-calendar"].unavailable).toContain("GOOGLE_CLIENT_ID");
     expect(byId.echo.unavailable).toBeUndefined();
     expect(byId.gmail.unavailable).toContain("GOOGLE_CLIENT_ID");
-    expect(byId.opencode.unavailable).toContain("OPENCODE_URLS");
+    expect(byId.opencode.unavailable).toBeUndefined();
     const refused = await user.request("/api/installs", "POST", install);
     expect(refused.status).toBe(400);
     expect(refused.body.error).toContain("GOOGLE_CLIENT_SECRET");

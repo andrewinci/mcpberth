@@ -110,7 +110,6 @@ export class Installs {
       installId: row.id,
       oauthClient:
         this.settings.oauthClients[connectors.get(row.connectorId)?.oauth?.provider ?? ""],
-      allowedServers: this.settings.allowedServers,
       telegramApp: this.settings.telegramApp,
       config: row.configJson,
       getSecret: (key) => this.getSecret(row.id, key),

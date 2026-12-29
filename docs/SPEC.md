@@ -144,8 +144,8 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 ### 6.2 Other connectors
 - **Gmail** (`gmail.modify`), **Google Drive** (`drive.readonly`, `drive.file`) and **Google Tasks**
   (`tasks`) share the Google client and OAuth flow. Connecting fails if a permission is unticked.
-- **OpenCode**: sessions on an OpenCode V2 server over its HTTP API (basic auth). Only addresses in
-  `OPENCODE_URLS` are reachable and redirects are refused; unavailable without any.
+- **OpenCode**: sessions on an OpenCode V2 server over its HTTP API (basic auth). Each user sets their
+  server URL and password on the install; redirects are refused.
 - **Telegram**: a bot (token per user) reads recent messages sent to it and replies, optionally limited
   to allowed chats.
 - **Telegram (your account)**: MTProto user session (mtcute) created by a phone, code and 2FA sign-in
@@ -242,7 +242,6 @@ GET    /healthz  (no auth)   GET /readyz (no auth)
 | `TRUST_PROXY` | no | default `false`; `true` or proxy IPs/CIDRs behind a reverse proxy |
 | `LOG_LEVEL` | no | default `info` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google OAuth client, both or neither; required for Google connectors |
-| `OPENCODE_URLS` | no | OpenCode servers users may use; required for that connector |
 | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` | no | required for the Telegram account connector |
 | `METRICS_TOKEN` | no | ≥16 chars; enables `/metrics` |
 

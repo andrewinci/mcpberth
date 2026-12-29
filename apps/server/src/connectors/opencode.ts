@@ -4,15 +4,20 @@ import { type Connector, ConnectorError, defineTool, type InstallContext } from 
 const MAX_TEXT = 20_000;
 
 /**
- * The server to talk to. Only the operator's addresses are allowed, or any user could make
- * mcpberth send requests to hosts on its network.
+ * The user's server. A query or fragment would swallow the API path appended to it, letting the
+ * address choose which page of a host gets requested.
  */
+const serverUrl = z
+  .url({ protocol: /^https?$/, error: "Must be an http or https URL" })
+  .refine((value) => {
+    const url = URL.parse(value);
+    return !url || (!url.username && !url.password && !/[?#]/.test(value));
+  }, "Must not contain credentials, a query or a fragment");
+
 function server(ctx: InstallContext): string {
-  const url = String(ctx.config.server_url || ctx.allowedServers[0] || "");
-  if (!ctx.allowedServers.includes(url)) {
-    throw new ConnectorError("This OpenCode server is not listed in OPENCODE_URLS.");
-  }
-  return url;
+  const url = serverUrl.safeParse(ctx.config.server_url);
+  if (!url.success) throw new ConnectorError("Set a valid OpenCode server URL in mcpberth.");
+  return url.data.replace(/\/+$/, "");
 }
 
 async function api<T>(
@@ -34,7 +39,7 @@ async function api<T>(
         ...(options.body !== undefined && { "content-type": "application/json" }),
       },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      // A redirect could lead off the allowed list.
+      // A redirect would lead somewhere the user did not configure.
       redirect: "error",
       signal: ctx.signal,
     });
@@ -91,23 +96,16 @@ export const opencode: Connector = {
   description: "Start coding agent sessions on an OpenCode server, send prompts and read replies.",
   icon: "🧑‍💻",
   docsUrl: "https://github.com/andrewinci/mcpberth/blob/main/docs/opencode.md",
-  usesAllowedServers: true,
   configSchema: z.object({
-    server_url: z.string().optional().meta({ title: "Server", dynamicOptions: true }),
+    server_url: serverUrl.meta({
+      title: "Server URL",
+      description: "As reachable from mcpberth, e.g. http://opencode.internal:4096",
+    }),
     password: z
       .string()
       .min(1)
       .meta({ title: "Server password", description: "OPENCODE_PASSWORD", secret: true }),
   }),
-  async options(ctx) {
-    const [first, ...others] = ctx.allowedServers;
-    return {
-      server_url: [
-        { value: "", label: `${first} (default)` },
-        ...others.map((url) => ({ value: url, label: url })),
-      ],
-    };
-  },
   async healthcheck(ctx) {
     await api(ctx, "/api/info");
   },
