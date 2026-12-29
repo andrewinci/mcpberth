@@ -16,7 +16,7 @@ The first connector shipped is **Google Calendar**.
 
 **Goals (v1)**
 - Single Docker image, single process, SQLite on a volume. Zero external dependencies at runtime.
-- Generic OIDC login (tested against Cloudflare Access as IdP).
+- Generic OIDC login (any standards-compliant provider).
 - Catalog of built-in connectors; per-user install + configuration.
 - Per-user, multiple named revocable tokens.
 - MCP server exposed over **Streamable HTTP** (`/mcp`) and **legacy SSE** (`/sse` + `/messages`).
@@ -155,19 +155,17 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 
 - **Generic OIDC** (Authorization Code + PKCE, discovery via `OIDC_ISSUER`). Claims used: `sub`, `email`,
   `name`. Email is required; login is refused without it.
-- **Cloudflare Access**: the primary tested provider. Operators create a "SaaS app → OIDC" in Zero Trust
-  and set issuer/client id/secret. Additionally, when `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` are set,
-  mcphub validates the `Cf-Access-Jwt-Assertion` header and logs the user in **transparently** (no OIDC
-  redirect) — useful when the whole app sits behind a Cloudflare Access policy.
-  Note: `/mcp`, `/sse`, `/messages` must be **bypassed** in the Access policy (or use a service token)
-  since LLM clients can't do an interactive login; the token is the auth there.
+- Any standards-compliant provider works (Keycloak, Authentik, Auth0, Google, Entra ID, …). The dev
+  `docker-compose.yml` includes a mock OIDC provider for local testing.
+  Note: if the app sits behind an identity-aware proxy, `/mcp`, `/sse`, `/messages` must be exempted,
+  since LLM clients can't do an interactive login; the bearer token is the auth there.
 - Session: encrypted cookie (`@fastify/secure-session`), 7-day sliding expiry, `SameSite=Lax`, `Secure`
   when `BASE_URL` is https.
 - Optional `ALLOWED_EMAIL_DOMAINS` / `ALLOWED_EMAILS` allowlists; `ADMIN_EMAILS` grants admin.
 
 ## 9. Web UI (pages)
 
-1. **Login** — single "Sign in" button (or auto-login via Cloudflare header).
+1. **Login** — single "Sign in" button redirecting to the OIDC provider.
 2. **Dashboard** — your endpoint URL, quick "copy config snippet" for Claude Desktop / Cursor / generic
    JSON, list of installs with status badges.
 3. **Catalog** — cards for each connector; **Install** button → creates install and opens its config page.
@@ -204,8 +202,7 @@ GET    /healthz  (no auth)   GET /readyz (no auth)
 | `BASE_URL` | yes | Public URL, e.g. `https://mcp.example.com` |
 | `MCPHUB_ENCRYPTION_KEY` | yes | 32-byte base64; encrypts secrets at rest |
 | `SESSION_SECRET` | yes | ≥32 chars |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | yes* | *unless only Cloudflare header auth is used |
-| `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | no | enables Cloudflare Access header login |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | yes | discovery via `${OIDC_ISSUER}/.well-known/openid-configuration` |
 | `ADMIN_EMAILS` | no | comma-separated |
 | `ALLOWED_EMAILS`, `ALLOWED_EMAIL_DOMAINS` | no | login allowlists |
 | `DATA_DIR` | no | default `/data` |
@@ -236,7 +233,7 @@ Startup fails fast with a readable message if required vars are missing or malfo
 ## 14. Milestones
 
 1. **M0 – Skeleton**: monorepo, CI, Dockerfile, healthz, SPA hello page, image published to GHCR.
-2. **M1 – Auth & tokens**: OIDC + Cloudflare login, sessions, users table, tokens CRUD, dashboard.
+2. **M1 – Auth & tokens**: OIDC login, sessions, users table, tokens CRUD, dashboard.
 3. **M2 – MCP core**: `/mcp` + `/sse` with token auth, aggregator, a trivial built-in `echo` connector for tests.
 4. **M3 – Catalog & installs**: catalog page, install CRUD, schema-driven config forms, secret store.
 5. **M4 – Google Calendar**: OAuth connect flow, tools, healthcheck, docs on creating the Google OAuth client.
