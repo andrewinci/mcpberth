@@ -98,6 +98,22 @@ export function ConnectClient({ baseUrl, newToken }: { baseUrl: string; newToken
           </Button>
         ))}
       </div>
+      {client === "Gemini app" && (
+        <div className="mb-3 space-y-1 text-sm text-neutral-500">
+          <p>
+            No token needed. Google requires a public https address, and currently offers custom
+            apps only to adults in the US on personal accounts, in English.
+          </p>
+          {cloudflare && (
+            <p>
+              The service token above does not work with Gemini. Its Access policy must be{" "}
+              <strong>Bypass</strong> for <code>/mcp</code>, <code>/.well-known/oauth-*</code>,{" "}
+              <code>/oauth/register</code>, <code>/oauth/token</code> and <code>/oauth/revoke</code>
+              .
+            </p>
+          )}
+        </div>
+      )}
       <div className="space-y-3">
         {blocks.map((block) => (
           <div key={`${client}/${block.label}`}>

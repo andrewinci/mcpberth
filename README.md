@@ -50,10 +50,25 @@ docker run -d --env-file .env -p 8080:8080 -v mcpberth-data:/data \
 | `LOG_LEVEL`                                           | `info`  |                                |
 | `RATE_LIMIT_PER_MINUTE`                               | `120`   | MCP requests per token         |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`            |         | Required for Google connectors |
+| `OAUTH_REDIRECT_HOSTS`                                |         | Extra OAuth redirect hosts     |
 | `METRICS_TOKEN`                                       |         | Enables `/metrics`             |
 | `TOOL_TIMEOUT_MS`                                     | `30000` | Per tool call                  |
 
 Releases: push a `vX.Y.Z` tag to publish a versioned image.
+
+## Connect the Gemini app
+
+mcpberth is also an OAuth server, so the Gemini web and mobile app can sign in without a token:
+
+1. Serve mcpberth on a public https address (`BASE_URL`).
+2. On gemini.google.com, open Settings → Connected Apps, add a custom app with
+   `${BASE_URL}/mcp`, sign in to mcpberth and click **Allow**.
+
+The connection appears on the **Tokens** page, where you can revoke it. Google currently offers custom
+apps only to adults in the US on personal accounts, in English.
+
+Apps may only send users back to Google's OAuth redirect hosts or to localhost. To allow another
+client, add its redirect host to `OAUTH_REDIRECT_HOSTS`.
 
 ## Monitoring
 
@@ -140,8 +155,10 @@ In Claude Desktop, through `mcp-remote`:
 }
 ```
 
-Web-based clients that cannot send custom headers, such as the claude.ai and ChatGPT connectors, do
-not work with this setup.
+Web-based clients cannot send these headers. To use the Gemini app, give the paths `/mcp`,
+`/.well-known/oauth-*`, `/oauth/register`, `/oauth/token` and `/oauth/revoke` a **Bypass** policy
+instead: Google's servers call them directly, and mcpberth's own OAuth protects `/mcp`. Keep
+everything else behind the Allow policy.
 
 ## Develop
 

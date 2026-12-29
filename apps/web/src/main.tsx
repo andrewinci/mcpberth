@@ -8,6 +8,7 @@ import { ErrorText } from "./components/ui";
 import "./index.css";
 import { Admin } from "./pages/Admin";
 import { Connectors } from "./pages/Connectors";
+import { Consent } from "./pages/Consent";
 import { Dashboard } from "./pages/Dashboard";
 import { InstallPage } from "./pages/InstallPage";
 import { Login } from "./pages/Login";
@@ -46,6 +47,7 @@ function App() {
         <Route path="/connectors" element={<Connectors />} />
         <Route path="/catalog" element={<Navigate to="/connectors" replace />} />
         <Route path="/installs/:id" element={<InstallPage />} />
+        <Route path="/consent" element={<Consent />} />
         <Route path="/tokens" element={<Tokens me={me.data} />} />
         <Route path="/usage" element={<Navigate to="/" replace />} />
         {me.data.isAdmin && <Route path="/admin" element={<Admin />} />}

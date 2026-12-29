@@ -12,7 +12,13 @@ import { RateLimiter } from "../mcp/rate-limit.js";
 declare module "@fastify/secure-session" {
   interface SessionData {
     userId: string;
-    login: { verifier: string; state: string; nonce: string; expiresAt: number };
+    login: {
+      verifier: string;
+      state: string;
+      nonce: string;
+      expiresAt: number;
+      returnTo: string;
+    };
   }
 }
 
@@ -109,7 +115,9 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
     return discovered;
   }
 
-  app.get("/auth/login", async (request, reply) => {
+  app.get<{ Querystring: { returnTo?: string } }>("/auth/login", async (request, reply) => {
+    // Only the consent page may be returned to, so this cannot redirect anywhere else.
+    const { returnTo = "" } = request.query;
     if (!env.OIDC_ISSUER) return reply.code(404).send({ error: "Not found" });
     const config = await provider();
     const login = {
@@ -117,6 +125,7 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
       state: oidc.randomState(),
       nonce: oidc.randomNonce(),
       expiresAt: Date.now() + 10 * 60_000,
+      returnTo: /^\/consent\?request=[\w-]+$/.test(returnTo) ? returnTo : "/",
     };
     request.session.set("login", login);
     const url = oidc.buildAuthorizationUrl(config, {
@@ -171,7 +180,7 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
       { oidcIssuer: config.serverMetadata().issuer, oidcSubject: String(sub), email },
       typeof claims.name === "string" ? claims.name : null,
     );
-    return reply.redirect("/");
+    return reply.redirect(login.returnTo);
   });
 
   app.get("/auth/logout", async (request, reply) => {

@@ -19,7 +19,10 @@ export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
     const token = /^Bearer (mb_[A-Za-z0-9]{32})$/i.exec(request.headers.authorization ?? "")?.[1];
     const auth = token ? ctx.tokens.authenticate(token) : undefined;
     if (!auth || !isUserAllowed(ctx.env, auth.user)) {
-      void rpcError(reply.header("www-authenticate", "Bearer"), 401, "Unauthorized");
+      // Tells apps without a token where to start the OAuth flow.
+      const metadata = `${ctx.env.BASE_URL}/.well-known/oauth-protected-resource/mcp`;
+      const challenge = `Bearer resource_metadata="${metadata}"`;
+      void rpcError(reply.header("www-authenticate", challenge), 401, "Unauthorized");
       return undefined;
     }
     const retryAfter = limiter.hit(auth.tokenId);

@@ -1,5 +1,5 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { generateToken, sha256 } from "../crypto.js";
 import type { Db } from "../db/index.js";
 import { tokens, users } from "../db/schema.js";
@@ -15,6 +15,7 @@ export class Tokens {
         prefix: tokens.prefix,
         createdAt: tokens.createdAt,
         lastUsedAt: tokens.lastUsedAt,
+        app: sql<boolean>`${tokens.clientId} is not null`.mapWith(Boolean),
       })
       .from(tokens)
       .where(and(eq(tokens.userId, userId), isNull(tokens.revokedAt)))
@@ -30,6 +31,7 @@ export class Tokens {
       prefix: token.slice(0, 8),
       createdAt: Date.now(),
       lastUsedAt: null,
+      app: false,
     };
     this.db
       .insert(tokens)
@@ -60,6 +62,7 @@ export class Tokens {
       return undefined;
     }
     const now = Date.now();
+    if (found.token.expiresAt !== null && found.token.expiresAt <= now) return undefined;
     if (!found.token.lastUsedAt || now - found.token.lastUsedAt >= 60_000) {
       this.db.update(tokens).set({ lastUsedAt: now }).where(eq(tokens.id, found.token.id)).run();
     }

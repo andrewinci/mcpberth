@@ -5,7 +5,13 @@ export interface SnippetOptions {
   access?: { clientId: string; clientSecret: string };
 }
 
-export const clients = ["OpenCode", "Claude Desktop", "Cursor", "Generic JSON"] as const;
+export const clients = [
+  "OpenCode",
+  "Gemini app",
+  "Claude Desktop",
+  "Cursor",
+  "Generic JSON",
+] as const;
 export type ClientName = (typeof clients)[number];
 
 export interface Snippet {
@@ -55,6 +61,14 @@ export function snippets({
           $schema: "https://opencode.ai/config.json",
           mcp: { servers: { mcpberth: { type: "remote", url, oauth: false, headers } } },
         }),
+      },
+    ],
+    // Signs in over OAuth, so neither a token nor extra headers apply.
+    "Gemini app": [
+      {
+        label:
+          "On gemini.google.com, open Settings, then Connected Apps, add a custom app with this URL, then sign in and click Allow",
+        text: url,
       },
     ],
     "Claude Desktop": [

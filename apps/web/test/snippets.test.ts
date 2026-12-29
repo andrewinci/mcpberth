@@ -7,7 +7,9 @@ it("fills the token and Cloudflare headers into every client config", () => {
     token: "mb_abc",
     access: { clientId: "id.access", clientSecret: "shh" },
   });
-  for (const blocks of Object.values(all)) {
+  expect(all["Gemini app"][0]!.text).toBe("https://mcp.example.com/mcp");
+  for (const [name, blocks] of Object.entries(all)) {
+    if (name === "Gemini app") continue;
     const text = blocks.map((block) => block.text).join("\n");
     expect(text).toContain("Bearer mb_abc");
     expect(text).toContain("shh");

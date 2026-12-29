@@ -98,6 +98,8 @@ export interface Token {
   prefix: string;
   createdAt: number;
   lastUsedAt: number | null;
+  /** An app connected over OAuth rather than a token the user created. */
+  app: boolean;
 }
 
 export interface CreatedToken extends Token {
@@ -155,4 +157,11 @@ export interface ToolFailure {
 export interface Usage {
   tools: ToolStats[];
   recentFailures: ToolFailure[];
+}
+
+export const consentSchema = z.object({ approve: z.boolean() });
+
+export interface ConsentRequest {
+  clientName: string;
+  redirectHost: string;
 }

@@ -106,7 +106,9 @@ describe("MCP endpoint", () => {
         headers: { authorization },
       });
       expect(response.status).toBe(401);
-      expect(response.headers.get("www-authenticate")).toBe("Bearer");
+      expect(response.headers.get("www-authenticate")).toBe(
+        'Bearer resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource/mcp"',
+      );
     }
   });
 
