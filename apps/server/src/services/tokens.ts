@@ -51,7 +51,7 @@ export class Tokens {
   authenticate(token: string) {
     const hash = sha256(token);
     const found = this.db
-      .select({ token: tokens, email: users.email })
+      .select({ token: tokens, user: users })
       .from(tokens)
       .innerJoin(users, eq(users.id, tokens.userId))
       .where(and(eq(tokens.tokenHash, hash), isNull(tokens.revokedAt)))
@@ -63,6 +63,6 @@ export class Tokens {
     if (!found.token.lastUsedAt || now - found.token.lastUsedAt >= 60_000) {
       this.db.update(tokens).set({ lastUsedAt: now }).where(eq(tokens.id, found.token.id)).run();
     }
-    return { tokenId: found.token.id, userId: found.token.userId, email: found.email };
+    return { tokenId: found.token.id, userId: found.token.userId, user: found.user };
   }
 }

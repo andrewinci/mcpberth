@@ -97,3 +97,13 @@ export interface AdminHealth {
   installs: number;
   mcpSessions: number;
 }
+
+export const passwordLoginSchema = z.object({
+  username: z.string().max(200),
+  password: z.string().max(200),
+});
+
+export interface AuthMethods {
+  oidc: boolean;
+  password: boolean;
+}

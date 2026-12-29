@@ -20,6 +20,13 @@ describe("env", () => {
     );
   });
 
+  it("needs a complete login method", () => {
+    const none = { ...env, OIDC_ISSUER: "", OIDC_CLIENT_ID: "", OIDC_CLIENT_SECRET: "" };
+    expect(() => loadEnv(none)).toThrow(/ADMIN_USERNAME: set ADMIN_USERNAME/);
+    expect(() => loadEnv({ ...none, ADMIN_USERNAME: "a" })).toThrow(/ADMIN_PASSWORD: is required/);
+    expect(() => loadEnv({ ...env, OIDC_CLIENT_ID: "" })).toThrow(/OIDC_CLIENT_ID: is required/);
+  });
+
   it("applies defaults and allowlists", () => {
     const open = loadEnv(env);
     expect(open).toMatchObject({ BASE_URL: "https://mcp.example.com", PORT: 8080 });

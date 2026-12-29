@@ -4,7 +4,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AppContext } from "../context.js";
-import { isEmailAllowed } from "../env.js";
+import { isUserAllowed } from "../env.js";
 import { createMcpServer } from "../mcp/aggregator.js";
 import { RateLimiter } from "../mcp/rate-limit.js";
 
@@ -18,7 +18,7 @@ export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
   function authenticate(request: FastifyRequest, reply: FastifyReply) {
     const token = /^Bearer (mh_[A-Za-z0-9]{32})$/i.exec(request.headers.authorization ?? "")?.[1];
     const auth = token ? ctx.tokens.authenticate(token) : undefined;
-    if (!auth || !isEmailAllowed(ctx.env, auth.email)) {
+    if (!auth || !isUserAllowed(ctx.env, auth.user)) {
       void rpcError(reply.header("www-authenticate", "Bearer"), 401, "Unauthorized");
       return undefined;
     }

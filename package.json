@@ -13,8 +13,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "lint": "eslint . && prettier --check .",
-    "format": "prettier --write .",
-    "try": "pnpm build && pnpm --filter @mcphub/server try"
+    "format": "prettier --write ."
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

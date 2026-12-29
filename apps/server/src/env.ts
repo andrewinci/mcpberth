@@ -12,24 +12,49 @@ const list = z
 
 const httpUrl = z.url({ protocol: /^https?$/ });
 
-const schema = z.object({
-  BASE_URL: httpUrl.transform((value) => value.replace(/\/+$/, "")),
-  MCPHUB_ENCRYPTION_KEY: z
-    .string()
-    .refine((value) => Buffer.from(value, "base64").length === 32, "must be 32 bytes, base64"),
-  SESSION_SECRET: z.string().min(32),
-  OIDC_ISSUER: httpUrl,
-  OIDC_CLIENT_ID: z.string().min(1),
-  OIDC_CLIENT_SECRET: z.string().min(1),
-  ADMIN_EMAILS: list,
-  ALLOWED_EMAILS: list,
-  ALLOWED_EMAIL_DOMAINS: list,
-  DATA_DIR: z.string().default("/data"),
-  PORT: z.coerce.number().int().min(1).max(65535).default(8080),
-  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
-  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
-  TOOL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
-});
+const schema = z
+  .object({
+    BASE_URL: httpUrl.transform((value) => value.replace(/\/+$/, "")),
+    MCPHUB_ENCRYPTION_KEY: z
+      .string()
+      .refine((value) => Buffer.from(value, "base64").length === 32, "must be 32 bytes, base64"),
+    SESSION_SECRET: z.string().min(32),
+    OIDC_ISSUER: httpUrl.optional(),
+    OIDC_CLIENT_ID: z.string().min(1).optional(),
+    OIDC_CLIENT_SECRET: z.string().min(1).optional(),
+    ADMIN_USERNAME: z.string().min(1).optional(),
+    ADMIN_PASSWORD: z.string().min(8).optional(),
+    ADMIN_EMAILS: list,
+    ALLOWED_EMAILS: list,
+    ALLOWED_EMAIL_DOMAINS: list,
+    DATA_DIR: z.string().default("/data"),
+    PORT: z.coerce.number().int().min(1).max(65535).default(8080),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+    TOOL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+  })
+  .superRefine((env, ctx) => {
+    /** Reports the unset members of a partly configured group, and whether any were set. */
+    const group = (keys: (keyof typeof env)[]) => {
+      const unset = keys.filter((key) => env[key] === undefined);
+      if (unset.length === keys.length) return false;
+      for (const key of unset) {
+        ctx.addIssue({ code: "custom", path: [key], message: "is required" });
+      }
+      return true;
+    };
+    const oidc = group(["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"]);
+    const password = group(["ADMIN_USERNAME", "ADMIN_PASSWORD"]);
+    if (!oidc && !password) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ADMIN_USERNAME"],
+        message: "set ADMIN_USERNAME and ADMIN_PASSWORD, or the OIDC_* variables, to allow login",
+      });
+    }
+  });
 
 export type Env = z.infer<typeof schema>;
 
@@ -39,7 +64,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   if (!result.success) {
     const problems = result.error.issues.map(
       (issue) =>
-        `  ${issue.path.join(".")}: ${present[String(issue.path[0])] === undefined ? "is required" : issue.message}`,
+        `  ${issue.path.join(".")}: ${issue.code !== "custom" && present[String(issue.path[0])] === undefined ? "is required" : issue.message}`,
     );
     throw new Error(`Invalid configuration:\n${problems.join("\n")}`);
   }
@@ -55,4 +80,23 @@ export function isEmailAllowed(env: Env, email: string): boolean {
     env.ALLOWED_EMAIL_DOMAINS.includes(normalized.slice(normalized.lastIndexOf("@") + 1)) ||
     env.ADMIN_EMAILS.includes(normalized)
   );
+}
+
+/** The issuer recorded for the password account; it cannot clash with an OIDC issuer URL. */
+export const LOCAL_ISSUER = "local";
+
+export interface Identity {
+  oidcIssuer: string;
+  oidcSubject: string;
+  email: string;
+}
+
+export function isUserAllowed(env: Env, user: Identity): boolean {
+  if (user.oidcIssuer === LOCAL_ISSUER) return user.oidcSubject === env.ADMIN_USERNAME;
+  return isEmailAllowed(env, user.email);
+}
+
+export function isAdmin(env: Env, user: Identity): boolean {
+  if (user.oidcIssuer === LOCAL_ISSUER) return user.oidcSubject === env.ADMIN_USERNAME;
+  return env.ADMIN_EMAILS.includes(user.email.toLowerCase());
 }

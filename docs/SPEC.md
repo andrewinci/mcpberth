@@ -4,7 +4,7 @@ Status: **draft v0.1** — to be approved before implementation starts.
 
 ## 1. Purpose
 
-mcphub is a self-hosted, multi-user **MCP proxy/aggregator**. Each user logs in via OIDC,
+mcphub is a self-hosted, multi-user **MCP proxy/aggregator**. Each user logs in via OIDC (or a password, for the admin),
 installs connectors ("MCPs") from a built-in catalog with one click, configures them in a
 web UI, and receives a **single MCP endpoint URL + bearer token** to paste into any LLM client
 (Claude, Cursor, ChatGPT, etc.). All tools from all of that user's installed MCPs are exposed
@@ -16,7 +16,7 @@ The first connector shipped is **Google Calendar**.
 
 **Goals (v1)**
 - Single Docker image, single process, SQLite on a volume. Zero external dependencies at runtime.
-- Generic OIDC login (any standards-compliant provider).
+- Generic OIDC login (any standards-compliant provider), and an env-configured admin password login.
 - Catalog of built-in connectors; per-user install + configuration.
 - Per-user, multiple named revocable tokens.
 - MCP server exposed over **Streamable HTTP** (`/mcp`) and **legacy SSE** (`/sse` + `/messages`).
@@ -77,7 +77,6 @@ mcphub/
   docs/ADR/             short decision records when something notable is decided
   .github/workflows/    ci.yml
   Dockerfile            multi-stage, final image: node:22-alpine, non-root, /data volume
-  docker-compose.yml    local run example
 ```
 
 ## 5. Domain model
@@ -155,17 +154,18 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 
 - **Generic OIDC** (Authorization Code + PKCE, discovery via `OIDC_ISSUER`). Claims used: `sub`, `email`,
   `name`. Email is required; login is refused without it.
-- Any standards-compliant provider works (Keycloak, Authentik, Auth0, Google, Entra ID, …). The dev
-  `docker-compose.yml` includes a mock OIDC provider for local testing.
+- Any standards-compliant provider works (Keycloak, Authentik, Auth0, Google, Entra ID, …).
   Note: if the app sits behind an identity-aware proxy, `/mcp`, `/sse`, `/messages` must be exempted,
   since LLM clients can't do an interactive login; the bearer token is the auth there.
+- **Password**: one admin account from `ADMIN_USERNAME` + `ADMIN_PASSWORD` (≥8 chars), limited to
+  10 attempts per minute per IP. It works alongside OIDC or on its own; at least one must be set.
 - Session: encrypted cookie (`@fastify/secure-session`), 7-day sliding expiry, `SameSite=Lax`, `Secure`
   when `BASE_URL` is https.
 - Optional `ALLOWED_EMAIL_DOMAINS` / `ALLOWED_EMAILS` allowlists; `ADMIN_EMAILS` grants admin.
 
 ## 9. Web UI (pages)
 
-1. **Login** — single "Sign in" button redirecting to the OIDC provider.
+1. **Login** — username/password form and/or an OIDC sign-in button, depending on configuration.
 2. **Dashboard** — your endpoint URL, quick "copy config snippet" for Claude Desktop / Cursor / generic
    JSON, list of installs with status badges.
 3. **Catalog** — cards for each connector; **Install** button → creates install and opens its config page.
@@ -191,7 +191,8 @@ GET    /api/tokens
 POST   /api/tokens                   { name } → { token } (plaintext once)
 DELETE /api/tokens/:id
 GET    /api/admin/users              (admin)
-GET    /auth/login, /auth/callback, /auth/logout
+GET    /auth/login, /auth/callback, /auth/logout, /auth/methods
+POST   /auth/password                { username, password }
 GET    /healthz  (no auth)   GET /readyz (no auth)
 ```
 
@@ -202,7 +203,8 @@ GET    /healthz  (no auth)   GET /readyz (no auth)
 | `BASE_URL` | yes | Public URL, e.g. `https://mcp.example.com` |
 | `MCPHUB_ENCRYPTION_KEY` | yes | 32-byte base64; encrypts secrets at rest |
 | `SESSION_SECRET` | yes | ≥32 chars |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | yes | discovery via `${OIDC_ISSUER}/.well-known/openid-configuration` |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | no* | admin password login |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | no* | *one login method is required; discovery via `${OIDC_ISSUER}/.well-known/openid-configuration` |
 | `ADMIN_EMAILS` | no | comma-separated |
 | `ALLOWED_EMAILS`, `ALLOWED_EMAIL_DOMAINS` | no | login allowlists |
 | `DATA_DIR` | no | default `/data` |
@@ -228,7 +230,7 @@ Startup fails fast with a readable message if required vars are missing or malfo
   same + push `latest` and `sha-*`. On tag `v*` → push semver tags. Uses `GITHUB_TOKEN` with
   `packages: write`.
 - **Releases**: `release-please` or manual tags (decide later; manual tags for v1).
-- `docker-compose.yml` for local runs; `.env.example` documented.
+- `.env.example` documented.
 
 ## 14. Milestones
 

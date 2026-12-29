@@ -1,10 +1,13 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
+import { type AuthMethods, passwordLoginSchema } from "@mcphub/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import * as oidc from "openid-client";
 import type { AppContext } from "../context.js";
 import { users } from "../db/schema.js";
-import { isEmailAllowed } from "../env.js";
+import { sha256 } from "../crypto.js";
+import { type Identity, isAdmin, isEmailAllowed, isUserAllowed, LOCAL_ISSUER } from "../env.js";
+import { RateLimiter } from "../mcp/rate-limit.js";
 
 declare module "@fastify/secure-session" {
   interface SessionData {
@@ -16,9 +19,9 @@ declare module "@fastify/secure-session" {
 export function currentUser(ctx: AppContext, request: FastifyRequest) {
   const id = request.session.get("userId");
   const user = id ? ctx.db.select().from(users).where(eq(users.id, id)).get() : undefined;
-  if (!user || !isEmailAllowed(ctx.env, user.email)) return undefined;
+  if (!user || !isUserAllowed(ctx.env, user)) return undefined;
   request.session.touch();
-  return { ...user, isAdmin: ctx.env.ADMIN_EMAILS.includes(user.email.toLowerCase()) };
+  return { ...user, isAdmin: isAdmin(ctx.env, user) };
 }
 
 function denied(reply: FastifyReply, message: string) {
@@ -30,15 +33,74 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
   const redirectUri = `${env.BASE_URL}/auth/callback`;
   let discovered: Promise<oidc.Configuration> | undefined;
 
+  function signIn(request: FastifyRequest, identity: Identity, name: string | null) {
+    const now = Date.now();
+    const profile = {
+      email: identity.email,
+      name,
+      isAdmin: isAdmin(env, identity),
+      lastLoginAt: now,
+    };
+    db.insert(users)
+      .values({ ...identity, ...profile, id: randomUUID(), createdAt: now })
+      .onConflictDoUpdate({ target: [users.oidcIssuer, users.oidcSubject], set: profile })
+      .run();
+    const user = db
+      .select()
+      .from(users)
+      .where(
+        and(eq(users.oidcIssuer, identity.oidcIssuer), eq(users.oidcSubject, identity.oidcSubject)),
+      )
+      .get()!;
+
+    request.session.regenerate();
+    request.session.set("userId", user.id);
+  }
+
+  app.get("/auth/methods", async (): Promise<AuthMethods> => ({
+    oidc: Boolean(env.OIDC_ISSUER),
+    password: Boolean(env.ADMIN_USERNAME),
+  }));
+
+  const attempts = new RateLimiter(10);
+  // Compares digests so that neither the length nor the content leaks through timing.
+  const matches = (given: string, expected: string) =>
+    timingSafeEqual(Buffer.from(sha256(given)), Buffer.from(sha256(expected)));
+
+  app.post("/auth/password", async (request, reply) => {
+    const { ADMIN_USERNAME: username, ADMIN_PASSWORD: password } = env;
+    if (!username || !password) return reply.code(404).send({ error: "Not found" });
+    if (request.headers["x-requested-with"] !== "mcphub") {
+      return reply.code(403).send({ error: "Missing X-Requested-With header" });
+    }
+    const retryAfter = attempts.hit(request.ip);
+    if (retryAfter) {
+      return reply
+        .code(429)
+        .header("retry-after", retryAfter)
+        .send({ error: "Too many attempts, please wait a minute" });
+    }
+    const body = passwordLoginSchema.safeParse(request.body);
+    const userOk = body.success && matches(body.data.username, username);
+    const passwordOk = body.success && matches(body.data.password, password);
+    if (!userOk || !passwordOk) {
+      request.log.warn({ ip: request.ip }, "password login failed");
+      return reply.code(401).send({ error: "Wrong username or password" });
+    }
+    signIn(request, { oidcIssuer: LOCAL_ISSUER, oidcSubject: username, email: username }, null);
+    return reply.code(204).send();
+  });
+
   // Discovered on first use so that the app starts while the provider is unreachable.
   function provider() {
+    const { OIDC_ISSUER: issuer, OIDC_CLIENT_ID: id, OIDC_CLIENT_SECRET: secret } = env;
     discovered ??= oidc
       .discovery(
-        new URL(env.OIDC_ISSUER),
-        env.OIDC_CLIENT_ID,
-        env.OIDC_CLIENT_SECRET,
+        new URL(issuer!),
+        id!,
+        secret,
         undefined,
-        env.OIDC_ISSUER.startsWith("http:") ? { execute: [oidc.allowInsecureRequests] } : undefined,
+        issuer!.startsWith("http:") ? { execute: [oidc.allowInsecureRequests] } : undefined,
       )
       .catch((error: unknown) => {
         discovered = undefined;
@@ -48,6 +110,7 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
   }
 
   app.get("/auth/login", async (request, reply) => {
+    if (!env.OIDC_ISSUER) return reply.code(404).send({ error: "Not found" });
     const config = await provider();
     const login = {
       verifier: oidc.randomPKCECodeVerifier(),
@@ -68,6 +131,7 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.get("/auth/callback", async (request, reply) => {
+    if (!env.OIDC_ISSUER) return reply.code(404).send({ error: "Not found" });
     const login = request.session.get("login");
     request.session.set("login", undefined);
     if (!login || login.expiresAt < Date.now()) {
@@ -102,32 +166,11 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
     if (claims.email_verified === false) return denied(reply, "your email address is not verified");
     if (!isEmailAllowed(env, email)) return denied(reply, "this account is not allowed");
 
-    const issuer = config.serverMetadata().issuer;
-    const now = Date.now();
-    const profile = {
-      email,
-      name: typeof claims.name === "string" ? claims.name : null,
-      isAdmin: env.ADMIN_EMAILS.includes(email.toLowerCase()),
-      lastLoginAt: now,
-    };
-    db.insert(users)
-      .values({
-        ...profile,
-        id: randomUUID(),
-        oidcIssuer: issuer,
-        oidcSubject: String(sub),
-        createdAt: now,
-      })
-      .onConflictDoUpdate({ target: [users.oidcIssuer, users.oidcSubject], set: profile })
-      .run();
-    const user = db
-      .select()
-      .from(users)
-      .where(and(eq(users.oidcIssuer, issuer), eq(users.oidcSubject, String(sub))))
-      .get()!;
-
-    request.session.regenerate();
-    request.session.set("userId", user.id);
+    signIn(
+      request,
+      { oidcIssuer: config.serverMetadata().issuer, oidcSubject: String(sub), email },
+      typeof claims.name === "string" ? claims.name : null,
+    );
     return reply.redirect("/");
   });
 

@@ -4,12 +4,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes } from "react-router-dom";
 import { api, ApiError } from "./api";
-import { buttonClass, ErrorText, Title } from "./components/ui";
+import { ErrorText } from "./components/ui";
 import "./index.css";
 import { Admin } from "./pages/Admin";
 import { Catalog } from "./pages/Catalog";
 import { Dashboard } from "./pages/Dashboard";
 import { InstallPage } from "./pages/InstallPage";
+import { Login } from "./pages/Login";
 import { Tokens } from "./pages/Tokens";
 
 function App() {
@@ -18,15 +19,7 @@ function App() {
   if (me.isPending) return null;
   if (!me.data) {
     const loggedOut = me.error instanceof ApiError && me.error.status === 401;
-    return (
-      <main className="mx-auto mt-32 max-w-sm space-y-4 text-center">
-        <Title>mcphub</Title>
-        {!loggedOut && <ErrorText error={me.error} />}
-        <a href="/auth/login" className={buttonClass()}>
-          Sign in
-        </a>
-      </main>
-    );
+    return loggedOut ? <Login /> : <ErrorText error={me.error} />;
   }
 
   const links = [

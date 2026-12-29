@@ -5,6 +5,8 @@
 - **Tool namespace.** A sole install of a connector uses the connector id; otherwise the slugified
   display name. Adding a second install therefore renames the first one's tools.
 - **Disconnect endpoint.** `POST /api/installs/:id/oauth/disconnect` was added for the UI.
+- **Password login** covers one env-configured admin, stored as a user with issuer `local`. Removing
+  or renaming it disables that account's sessions and tokens; changing only the password does not.
 - **Users** are keyed on (issuer, subject). Logins with `email_verified: false` are refused.
 - **Allowlists** are re-checked on every request, including token-authenticated ones.
 - **UI components** are a few hand-written Tailwind components rather than generated shadcn/ui.

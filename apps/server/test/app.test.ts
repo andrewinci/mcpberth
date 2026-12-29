@@ -217,3 +217,62 @@ describe("Google Calendar", () => {
     await client.close();
   });
 });
+
+describe("password login", () => {
+  const credentials = { username: "root", password: "correct horse" };
+  const env = {
+    OIDC_ISSUER: "",
+    OIDC_CLIENT_ID: "",
+    OIDC_CLIENT_SECRET: "",
+    ADMIN_USERNAME: credentials.username,
+    ADMIN_PASSWORD: credentials.password,
+  };
+  const attempt = (app: TestApp, body: object, headers: Record<string, string> = {}) =>
+    fetch(`${app.url}/auth/password`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-requested-with": "mcphub", ...headers },
+      body: JSON.stringify(body),
+    });
+
+  it("signs in the admin without OIDC", async () => {
+    const local = await startApp("", { env });
+    expect(await (await fetch(`${local.url}/auth/methods`)).json()).toEqual({
+      oidc: false,
+      password: true,
+    });
+    expect((await fetch(`${local.url}/auth/login`)).status).toBe(404);
+    expect((await attempt(local, { ...credentials, password: "wrong" })).status).toBe(401);
+    expect((await attempt(local, credentials, { "x-requested-with": "" })).status).toBe(403);
+
+    const response = await attempt(local, credentials);
+    expect(response.status).toBe(204);
+    const cookie = response.headers.getSetCookie()[0]!.split(";")[0]!;
+    const get = (path: string) => fetch(local.url + path, { headers: { cookie } });
+    expect(await (await get("/api/me")).json()).toMatchObject({ email: "root", isAdmin: true });
+
+    const created = await fetch(`${local.url}/api/tokens`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json", "x-requested-with": "mcphub" },
+      body: JSON.stringify({ name: "t" }),
+    });
+    const { token } = (await created.json()) as { token: string };
+    const post = () =>
+      fetch(`${local.url}/mcp`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+    expect((await post()).status).toBe(400);
+    await local.app.close();
+  });
+
+  it("limits repeated attempts", async () => {
+    const local = await startApp("", { env });
+    for (let i = 0; i < 10; i++) await attempt(local, { ...credentials, password: "wrong" });
+    expect((await attempt(local, credentials)).status).toBe(429);
+    await local.app.close();
+  });
+
+  it("is off unless configured", async () => {
+    expect((await attempt(server, credentials)).status).toBe(404);
+  });
+});
