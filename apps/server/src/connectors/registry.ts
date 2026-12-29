@@ -17,6 +17,7 @@ export function configFields(connector: Connector): ConfigField[] {
       title?: string;
       description?: string;
       secret?: boolean;
+      dynamicOptions?: boolean;
     };
     const inner = optional ? (schema.unwrap() as z.ZodType) : schema;
     return {
@@ -31,6 +32,7 @@ export function configFields(connector: Connector): ConfigField[] {
             : "string",
       required: !optional,
       secret: meta.secret === true,
+      dynamicOptions: meta.dynamicOptions === true,
     };
   });
 }

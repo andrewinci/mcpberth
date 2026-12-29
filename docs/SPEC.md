@@ -122,8 +122,9 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 - **Client**: `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` serve all users. Without them Google
   connectors are listed as unavailable and cannot be installed. A connection is tied to the client
   that created it.
-- **Config** (per user, per install): optional `default_calendar_id` (default `primary`), optional
-  `timezone` (default: from Google settings).
+- **Config** (per user, per install): optional `default_calendar_id` (default `primary`), picked from the
+  account's calendars, so only after connecting. No time zone setting: `list_events`, `create_event`
+  and `update_event` take an optional `timeZone`, falling back to the Google account's.
 - **OAuth**: user clicks **Connect** and completes
   Google consent (`https://www.googleapis.com/auth/calendar` scope, `access_type=offline`,
   `prompt=consent`). Refresh token stored encrypted. Redirect URI shown in the UI so the user can
@@ -192,7 +193,9 @@ GET    /api/catalog
 GET    /api/installs
 POST   /api/installs                 { connectorId, displayName? }
 GET    /api/installs/:id
-PATCH  /api/installs/:id             { displayName?, enabled?, config? }   (secrets write-only)
+PATCH  /api/installs/:id             { displayName?, enabled?, config? }   (secrets write-only;
+                                     OAuth connectors accept config only when connected)
+GET    /api/installs/:id/options     choices for fields loaded from the connected account
 POST   /api/installs/:id/test
 DELETE /api/installs/:id
 GET    /api/installs/:id/oauth/start  → 302 to provider

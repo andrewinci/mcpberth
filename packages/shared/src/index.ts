@@ -33,7 +33,17 @@ export interface ConfigField {
   description?: string;
   required: boolean;
   secret: boolean;
+  /** Choices are loaded from the connected account. */
+  dynamicOptions: boolean;
 }
+
+export interface FieldOption {
+  value: string;
+  label: string;
+}
+
+/** Choices per config field key. */
+export type FieldOptions = Record<string, FieldOption[]>;
 
 export interface CatalogEntry {
   id: string;
@@ -58,6 +68,8 @@ export interface Install {
 }
 
 export interface InstallDetail extends Install {
+  /** An OAuth account is linked. Always false for connectors without OAuth. */
+  connected: boolean;
   config: Record<string, string | number | boolean>;
   secretsSet: string[];
   tools: { name: string; description: string }[];

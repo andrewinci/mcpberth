@@ -135,6 +135,11 @@ export class Installs {
     }
   }
 
+  isConnected(row: InstallRow, connector: Connector): boolean {
+    if (!connector.oauth || this.unavailable(connector)) return false;
+    return connector.oauth.status(this.context(row, AbortSignal.timeout(5_000))) === "connected";
+  }
+
   /** Enabled installs whose connector can be used. */
   active(userId: string) {
     const rows = this.list(userId);

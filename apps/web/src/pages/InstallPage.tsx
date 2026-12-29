@@ -1,4 +1,4 @@
-import type { ConfigField, InstallDetail, TestResult } from "@mcpberth/shared";
+import type { ConfigField, FieldOptions, InstallDetail, TestResult } from "@mcpberth/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -48,7 +48,23 @@ function InstallView({ install }: { install: InstallDetail }) {
   });
   const disconnect = useMutation({
     mutationFn: () => api<InstallDetail>(`${path}/oauth/disconnect`, "POST"),
-    onSuccess: refresh,
+    onSuccess: (data) => {
+      // Forget choices the server dropped along with the account.
+      setValues((current) => ({
+        ...current,
+        ...Object.fromEntries(
+          connector.fields.filter((f) => f.dynamicOptions).map((f) => [f.key, ""]),
+        ),
+      }));
+      return refresh(data);
+    },
+  });
+  const usesOAuth = Boolean(connector.oauthRedirectUri);
+  const configurable = !usesOAuth || install.connected;
+  const options = useQuery({
+    queryKey: ["install-options", install.id],
+    queryFn: () => api<FieldOptions>(`${path}/options`),
+    enabled: install.connected && connector.fields.some((f) => f.dynamicOptions),
   });
   const test = useMutation({
     mutationFn: () => api<TestResult>(`${path}/test`, "POST"),
@@ -71,7 +87,7 @@ function InstallView({ install }: { install: InstallDetail }) {
       }),
     );
     update.mutate(
-      { displayName: name, config },
+      { displayName: name, ...(configurable && { config }) },
       {
         // Secrets are write-only, so blank the inputs once stored.
         onSuccess: () =>
@@ -83,7 +99,35 @@ function InstallView({ install }: { install: InstallDetail }) {
     );
   }
 
+  const renderSelect = (field: ConfigField) => {
+    const value = String(values[field.key]);
+    const choices = options.data?.[field.key] ?? [];
+    return (
+      <label key={field.key} className="block text-sm">
+        {field.label}
+        <select
+          className="w-full rounded-md border border-neutral-300 bg-transparent px-3 py-1.5 text-sm dark:border-neutral-700 dark:bg-neutral-900"
+          value={value}
+          onChange={(e) => setValues((current) => ({ ...current, [field.key]: e.target.value }))}
+        >
+          <option value="">Primary (default)</option>
+          {choices.map((choice) => (
+            <option key={choice.value} value={choice.value}>
+              {choice.label}
+            </option>
+          ))}
+          {/* Keeps the saved choice while loading, or if it has since disappeared. */}
+          {value && !choices.some((c) => c.value === value) && (
+            <option value={value}>{value}</option>
+          )}
+        </select>
+        <ErrorText error={options.error} />
+      </label>
+    );
+  };
+
   const renderField = (field: ConfigField) => {
+    if (field.dynamicOptions) return renderSelect(field);
     const stored = field.secret && install.secretsSet.includes(field.key);
     const set = (value: string | boolean) =>
       setValues((current) => ({ ...current, [field.key]: value }));
@@ -127,14 +171,38 @@ function InstallView({ install }: { install: InstallDetail }) {
 
       {connector.unavailable && <Unavailable connector={connector} />}
 
+      {usesOAuth && !connector.unavailable && (
+        <Card>
+          <h2 className="mb-2 font-medium">1. Connect your account</h2>
+          {install.connected ? (
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span>Your account is connected.</span>
+              <Button variant="outline" onClick={() => disconnect.mutate()}>
+                Disconnect
+              </Button>
+            </div>
+          ) : (
+            <a href={`${path}/oauth/start`} className={buttonClass()}>
+              Connect
+            </a>
+          )}
+          <ErrorText error={disconnect.error} />
+        </Card>
+      )}
+
       <Card>
-        <h2 className="mb-3 font-medium">Settings</h2>
+        <h2 className="mb-3 font-medium">{usesOAuth ? "2. Settings" : "Settings"}</h2>
+        {!configurable && (
+          <p className="mb-3 text-sm text-neutral-500">
+            Connect your account to choose its settings.
+          </p>
+        )}
         <form onSubmit={save} className="space-y-3">
           <label className="block text-sm">
             Name
             <Input required value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          {connector.fields.map(renderField)}
+          {configurable && connector.fields.map(renderField)}
           <ErrorText error={update.error} />
           <Button type="submit" disabled={update.isPending}>
             Save
@@ -144,19 +212,6 @@ function InstallView({ install }: { install: InstallDetail }) {
 
       <Card>
         <div className="flex flex-wrap items-center gap-2">
-          {connector.oauthRedirectUri &&
-            !connector.unavailable &&
-            (install.status === "connected" ? (
-              <Button variant="outline" onClick={() => disconnect.mutate()}>
-                Disconnect
-              </Button>
-            ) : (
-              install.status !== "needs_config" && (
-                <a href={`${path}/oauth/start`} className={buttonClass()}>
-                  Connect
-                </a>
-              )
-            ))}
           <Button
             variant="outline"
             disabled={test.isPending || Boolean(connector.unavailable)}
@@ -184,7 +239,7 @@ function InstallView({ install }: { install: InstallDetail }) {
             {test.data.message}
           </p>
         )}
-        <ErrorText error={test.error ?? disconnect.error ?? remove.error} />
+        <ErrorText error={test.error ?? remove.error} />
       </Card>
 
       <Card>

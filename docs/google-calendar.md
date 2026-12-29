@@ -4,6 +4,15 @@ The operator provides one Google Cloud OAuth client for all users through the `G
 and `GOOGLE_CLIENT_SECRET` environment variables. Without them, Google connectors show as
 unavailable. With them, users only click **Install**, then **Connect**.
 
+## Connect an account
+
+1. Install **Google Calendar** from the catalog.
+2. Click **Connect** and approve access in Google.
+3. Optionally pick a default calendar; otherwise your primary one is used.
+
+Time zones need no setup. The assistant can pass one with each request, and otherwise your Google
+Calendar time zone is used.
+
 ## Create the OAuth client
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create or pick a project.

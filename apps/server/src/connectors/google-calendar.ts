@@ -109,6 +109,21 @@ const when = z
   .string()
   .describe("RFC 3339 date-time, or YYYY-MM-DD when allDay is true (end date is exclusive)");
 
+const timeZone = z
+  .string()
+  .refine((value) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: value });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Unknown time zone")
+  .optional()
+  .describe(
+    "IANA time zone, e.g. Europe/London. Pass the user's if you know it; otherwise omit it to use their Google Calendar setting. Do not guess.",
+  );
+
 const eventFields = {
   summary: z.string(),
   start: when,
@@ -117,10 +132,10 @@ const eventFields = {
   location: z.string().optional(),
   attendees: z.array(z.email()).optional().describe("Attendee email addresses"),
   allDay: z.boolean().optional(),
+  timeZone,
 };
 
-async function timezone(ctx: InstallContext): Promise<string> {
-  if (ctx.config.timezone) return String(ctx.config.timezone);
+async function accountTimeZone(ctx: InstallContext): Promise<string> {
   const setting = await api<{ value: string }>(ctx, "/users/me/settings/timezone");
   return setting.value;
 }
@@ -129,8 +144,8 @@ async function eventBody(
   ctx: InstallContext,
   event: Partial<z.output<z.ZodObject<typeof eventFields>>>,
 ) {
-  const { start, end, attendees, allDay, ...rest } = event;
-  const zone = !allDay && (start || end) ? await timezone(ctx) : undefined;
+  const { start, end, attendees, allDay, timeZone: given, ...rest } = event;
+  const zone = !allDay && (start || end) ? (given ?? (await accountTimeZone(ctx))) : undefined;
   // The explicit nulls clear the other representation when a PATCH switches between the two.
   const time = (value: string) =>
     allDay
@@ -176,22 +191,7 @@ export const googleCalendar: Connector = {
     default_calendar_id: z
       .string()
       .optional()
-      .meta({ title: "Default calendar ID", description: "Defaults to primary" }),
-    timezone: z
-      .string()
-      .refine((value) => {
-        try {
-          new Intl.DateTimeFormat("en", { timeZone: value });
-          return true;
-        } catch {
-          return false;
-        }
-      }, "Unknown time zone")
-      .optional()
-      .meta({
-        title: "Time zone",
-        description: "e.g. Europe/London; defaults to your Google setting",
-      }),
+      .meta({ title: "Default calendar", dynamicOptions: true }),
   }),
   oauth: {
     provider: "google",
@@ -231,6 +231,31 @@ export const googleCalendar: Connector = {
     },
     status: (ctx) => (refreshToken(ctx) ? "connected" : "disconnected"),
   },
+  async options(ctx) {
+    const calendars: { value: string; label: string }[] = [];
+    let pageToken: string | undefined;
+    do {
+      const page: {
+        items?: {
+          id: string;
+          summary?: string;
+          summaryOverride?: string;
+          primary?: boolean;
+          accessRole?: string;
+        }[];
+        nextPageToken?: string;
+      } = await api(ctx, "/users/me/calendarList", { query: { pageToken } });
+      for (const item of page.items ?? []) {
+        // The empty choice already stands for the primary calendar.
+        if (item.primary) continue;
+        const name = item.summaryOverride ?? item.summary ?? item.id;
+        const readOnly = item.accessRole === "reader" || item.accessRole === "freeBusyReader";
+        calendars.push({ value: item.id, label: readOnly ? `${name} (read-only)` : name });
+      }
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+    return { default_calendar_id: calendars };
+  },
   async healthcheck(ctx) {
     await api(ctx, "/users/me/calendarList", { query: { maxResults: "1" } });
   },
@@ -255,6 +280,7 @@ export const googleCalendar: Connector = {
           timeMin: instant.optional(),
           timeMax: instant.optional(),
           query: z.string().optional().describe("Free-text search"),
+          timeZone,
           maxResults: z.number().int().min(1).max(2500).optional(),
         }),
         handler: async (input) => {
@@ -269,7 +295,7 @@ export const googleCalendar: Connector = {
               maxResults: String(input.maxResults ?? 50),
               singleEvents: "true",
               orderBy: "startTime",
-              timeZone: ctx.config.timezone ? String(ctx.config.timezone) : undefined,
+              timeZone: input.timeZone,
             },
           });
         },

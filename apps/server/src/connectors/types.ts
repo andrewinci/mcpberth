@@ -1,4 +1,4 @@
-import type { OAuthStatus } from "@mcpberth/shared";
+import type { FieldOptions, OAuthStatus } from "@mcpberth/shared";
 import type { z } from "zod";
 
 export interface OAuthClient {
@@ -43,7 +43,12 @@ export interface Connector {
   description: string;
   icon: string;
   docsUrl?: string;
-  /** Fields with `.meta({ secret: true })` are encrypted and write-only. */
+  /**
+   * Fields with `.meta({ secret: true })` are encrypted and write-only. Fields with
+   * `.meta({ dynamicOptions: true })` are picked from `options()`.
+   *
+   * Connectors with OAuth can only be configured once an account is connected.
+   */
   configSchema: z.ZodObject;
   oauth?: {
     /**
@@ -63,6 +68,7 @@ export interface Connector {
     /** Secret keys removed on disconnect, or when the config changes. */
     secretKeys: string[];
   };
+  options?(ctx: InstallContext): Promise<FieldOptions>;
   tools(ctx: InstallContext): ToolDefinition[];
   healthcheck?(ctx: InstallContext): Promise<void>;
 }

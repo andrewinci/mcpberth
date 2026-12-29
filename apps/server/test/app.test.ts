@@ -21,7 +21,12 @@ const fakeGoogle: typeof fetch = async (input, init) => {
     return Response.json({ access_token: "access", refresh_token: "refresh", expires_in: 0 });
   }
   if (url.includes("/settings/timezone")) return Response.json({ value: "Europe/London" });
-  return Response.json({ items: [{ id: "primary" }] });
+  return Response.json({
+    items: [
+      { id: "me@example.com", summary: "Me", primary: true },
+      { id: "team", summary: "Team", accessRole: "reader" },
+    ],
+  });
 };
 
 beforeAll(async () => {
@@ -172,6 +177,10 @@ describe("Google Calendar", () => {
     expect(JSON.stringify(created)).not.toContain("shared-secret");
     expect((await user.request(path, "PATCH", { config: { client_id: "mine" } })).status).toBe(400);
 
+    const config = { default_calendar_id: "team" };
+    expect((await user.request(path, "PATCH", { config })).status).toBe(400);
+    expect((await user.request(`${path}/options`)).status).toBe(400);
+
     const start = await user.request(`${path}/oauth/start`);
     const authorize = new URL(start.location!);
     expect(authorize.searchParams.get("redirect_uri")).toBe(
@@ -183,8 +192,14 @@ describe("Google Calendar", () => {
     expect((await user.request(path)).body.status).toBe("connected");
     expect((await user.request(`${path}/test`, "POST")).body.ok).toBe(true);
 
-    await user.request(path, "PATCH", { config: { timezone: "" } });
-    expect((await user.request(path)).body.status).toBe("connected");
+    expect((await user.request(`${path}/options`)).body).toEqual({
+      default_calendar_id: [{ value: "team", label: "Team (read-only)" }],
+    });
+    expect((await user.request(path, "PATCH", { config })).body).toMatchObject({
+      config,
+      connected: true,
+      status: "connected",
+    });
 
     const { body: token } = await user.request("/api/tokens", "POST", { name: "t" });
     const client = await connect(token.token);
@@ -203,6 +218,19 @@ describe("Google Calendar", () => {
       timeZone: "Europe/London",
       date: null,
     });
+
+    expect(google.calls.at(-1)!.url).toContain("/calendars/team/events");
+
+    await client.callTool({
+      name: "google_calendar__create_event",
+      arguments: {
+        summary: "s",
+        start: "2026-01-01T10:00:00",
+        end: "2026-01-01T11:00:00",
+        timeZone: "Asia/Tokyo",
+      },
+    });
+    expect(JSON.parse(google.calls.at(-1)!.body!).start.timeZone).toBe("Asia/Tokyo");
 
     google.refreshError = "invalid_grant";
     const failed = await client.callTool({
@@ -348,6 +376,13 @@ describe("Google client configuration", () => {
     const state = new URL(start.location!).searchParams.get("state");
     await user.request(`/oauth/callback/google?code=abc&state=${state}`);
     expect((await user.request(path)).body.status).toBe("connected");
+
+    await user.request(path, "PATCH", { config: { default_calendar_id: "team" } });
+    const gone = await user.request(`${path}/oauth/disconnect`, "POST");
+    expect(gone.body).toMatchObject({ connected: false, config: {} });
+    const again = await user.request(`${path}/oauth/start`);
+    const next = new URL(again.location!).searchParams.get("state");
+    await user.request(`/oauth/callback/google?code=abc&state=${next}`);
 
     app.db.delete(installSecrets).where(eq(installSecrets.key, "oauth_client_id")).run();
     expect((await user.request(path)).body.status).toBe("disconnected");

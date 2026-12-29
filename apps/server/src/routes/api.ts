@@ -75,6 +75,13 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     if (reason) throw new HttpError(400, reason);
   }
 
+  function requireConnected(row: InstallRow, connector: Connector) {
+    requireAvailable(connector);
+    if (!installs.isConnected(row, connector)) {
+      throw new HttpError(400, "Connect your account first");
+    }
+  }
+
   function present(row: InstallRow, connector: Connector, slug: string): Install {
     return {
       id: row.id,
@@ -97,6 +104,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       : [];
     return {
       ...present(row, connector, slug),
+      connected: installs.isConnected(row, connector),
       config: row.configJson,
       secretsSet: installs
         .secretKeys(row.id)
@@ -166,6 +174,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     let credentialsChanged = false;
 
     if (body.config) {
+      if (connector.oauth) requireConnected(row, connector);
       // Omitted or blank secrets keep their stored value; null or blank clears a plain field.
       const merged: Record<string, unknown> = { ...config };
       for (const field of fields.filter((f) => f.secret)) {
@@ -213,6 +222,19 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     });
     sessions.toolsChanged(user.id);
     return detail(user.id, updated, connector);
+  });
+
+  app.get<ById>("/api/installs/:id/options", async (request) => {
+    const { row, connector } = requireInstall(request);
+    if (!connector.options) return {};
+    if (connector.oauth) requireConnected(row, connector);
+    try {
+      const signal = AbortSignal.timeout(env.TOOL_TIMEOUT_MS);
+      return await connector.options(installs.context(row, signal));
+    } catch (error) {
+      if (error instanceof ConnectorError) throw new HttpError(400, error.message);
+      throw error;
+    }
   });
 
   app.delete<ById>("/api/installs/:id", async (request, reply) => {
@@ -271,7 +293,13 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post<ById>("/api/installs/:id/oauth/disconnect", async (request) => {
     const { user, row, connector } = requireInstall(request);
     for (const key of connector.oauth?.secretKeys ?? []) installs.setSecret(row.id, key, null);
-    return detail(user.id, row, connector);
+    // Choices made from this account's data mean nothing for the next one.
+    const config = { ...row.configJson };
+    for (const field of configFields(connector)) {
+      if (field.dynamicOptions) delete config[field.key];
+    }
+    db.update(installsTable).set({ configJson: config }).where(eq(installsTable.id, row.id)).run();
+    return detail(user.id, { ...row, configJson: config }, connector);
   });
 
   app.get<{
