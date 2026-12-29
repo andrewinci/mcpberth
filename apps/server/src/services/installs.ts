@@ -1,7 +1,7 @@
 import type { InstallStatus } from "@mcpberth/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { configFields, connectors } from "../connectors/registry.js";
-import type { Connector, InstallContext } from "../connectors/types.js";
+import type { Connector, InstallContext, OAuthClient } from "../connectors/types.js";
 import type { SecretBox } from "../crypto.js";
 import type { Db } from "../db/index.js";
 import { installs, installSecrets } from "../db/schema.js";
@@ -21,7 +21,12 @@ export class Installs {
     private readonly db: Db,
     private readonly box: SecretBox,
     private readonly fetchImpl: typeof fetch,
+    private readonly sharedClients: Record<string, OAuthClient>,
   ) {}
+
+  sharedClient(connector: Connector | undefined): OAuthClient | undefined {
+    return connector?.oauth && this.sharedClients[connector.oauth.provider];
+  }
 
   list(userId: string): InstallRow[] {
     return this.db
@@ -103,6 +108,7 @@ export class Installs {
   context(row: InstallRow, signal: AbortSignal): InstallContext {
     return {
       installId: row.id,
+      sharedClient: this.sharedClient(connectors.get(row.connectorId)),
       config: row.configJson,
       getSecret: (key) => this.getSecret(row.id, key),
       setSecret: (key, value) => this.setSecret(row.id, key, value),
@@ -114,7 +120,7 @@ export class Installs {
   status(row: InstallRow, connector: Connector): InstallStatus {
     if (!row.enabled) return "disabled";
     const secrets = new Set(this.secretKeys(row.id));
-    const missing = configFields(connector).some(
+    const missing = configFields(connector, Boolean(this.sharedClient(connector))).some(
       (field) =>
         field.required &&
         (field.secret ? !secrets.has(field.key) : row.configJson[field.key] === undefined),

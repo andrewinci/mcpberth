@@ -27,6 +27,12 @@ describe("env", () => {
     expect(() => loadEnv({ ...env, OIDC_CLIENT_ID: "" })).toThrow(/OIDC_CLIENT_ID: is required/);
   });
 
+  it("needs both halves of the Google client", () => {
+    expect(() => loadEnv({ ...env, GOOGLE_CLIENT_ID: "id" })).toThrow(
+      /GOOGLE_CLIENT_SECRET: is required/,
+    );
+  });
+
   it("applies defaults and allowlists", () => {
     const open = loadEnv(env);
     expect(open).toMatchObject({ BASE_URL: "https://mcp.example.com", PORT: 8080 });

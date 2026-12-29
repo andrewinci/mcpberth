@@ -19,13 +19,27 @@ interface TokenResponse {
   error_description?: string;
 }
 
+/** The install's own OAuth client, falling back to the operator's. */
 function credentials(ctx: InstallContext) {
   const clientId = ctx.config.client_id;
   const clientSecret = ctx.getSecret("client_secret");
-  if (!clientId || !clientSecret) {
-    throw new ConnectorError("Set the Google OAuth client ID and client secret in mcpberth first.");
+  if (clientId && clientSecret) {
+    return { client_id: String(clientId), client_secret: clientSecret };
   }
-  return { client_id: String(clientId), client_secret: clientSecret };
+  if (!clientId && !clientSecret && ctx.sharedClient) {
+    return {
+      client_id: ctx.sharedClient.clientId,
+      client_secret: ctx.sharedClient.clientSecret,
+    };
+  }
+  throw new ConnectorError("Set the Google OAuth client ID and client secret in mcpberth first.");
+}
+
+/** A refresh token only works with the client that issued it. */
+function refreshToken(ctx: InstallContext): string | undefined {
+  const token = ctx.getSecret("refresh_token");
+  if (!token) return undefined;
+  return ctx.getSecret("oauth_client_id") === credentials(ctx).client_id ? token : undefined;
 }
 
 async function tokenRequest(ctx: InstallContext, params: Record<string, string>) {
@@ -38,7 +52,7 @@ async function tokenRequest(ctx: InstallContext, params: Record<string, string>)
 }
 
 async function accessToken(ctx: InstallContext): Promise<string> {
-  const refresh = ctx.getSecret("refresh_token");
+  const refresh = refreshToken(ctx);
   if (!refresh) throw new ConnectorError(RECONNECT);
   const cached = accessTokens.get(ctx.installId);
   if (cached && cached.refresh === refresh && cached.expiresAt > Date.now() + 60_000) {
@@ -168,8 +182,18 @@ export const googleCalendar: Connector = {
   icon: "📅",
   docsUrl: "https://github.com/andrewinci/mcpberth/blob/main/docs/google-calendar.md",
   configSchema: z.object({
-    client_id: z.string().trim().min(1).meta({ title: "OAuth client ID" }),
-    client_secret: z.string().trim().min(1).meta({ title: "OAuth client secret", secret: true }),
+    client_id: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .meta({ title: "OAuth client ID", oauthClient: true }),
+    client_secret: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .meta({ title: "OAuth client secret", secret: true, oauthClient: true }),
     default_calendar_id: z
       .string()
       .optional()
@@ -191,7 +215,8 @@ export const googleCalendar: Connector = {
       }),
   }),
   oauth: {
-    secretKeys: ["refresh_token"],
+    provider: "google",
+    secretKeys: ["refresh_token", "oauth_client_id"],
     authorize(ctx, { redirectUri, state, codeChallenge }) {
       const url = new URL(AUTH_URL);
       url.search = new URLSearchParams({
@@ -220,9 +245,12 @@ export const googleCalendar: Connector = {
         );
       }
       accessTokens.delete(ctx.installId);
-      return { refresh_token: result.refresh_token };
+      return {
+        refresh_token: result.refresh_token,
+        oauth_client_id: credentials(ctx).client_id,
+      };
     },
-    status: (ctx) => (ctx.getSecret("refresh_token") ? "connected" : "disconnected"),
+    status: (ctx) => (refreshToken(ctx) ? "connected" : "disconnected"),
   },
   async healthcheck(ctx) {
     await api(ctx, "/users/me/calendarList", { query: { maxResults: "1" } });

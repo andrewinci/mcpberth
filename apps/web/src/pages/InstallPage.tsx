@@ -1,4 +1,4 @@
-import type { InstallDetail, TestResult } from "@mcpberth/shared";
+import type { ConfigField, InstallDetail, TestResult } from "@mcpberth/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -91,6 +91,78 @@ function InstallView({ install }: { install: InstallDetail }) {
     );
   }
 
+  const shared = connector.sharedOAuthClient;
+  const ownClient = connector.fields.some(
+    (f) => f.oauthClient && (install.config[f.key] ?? install.secretsSet.includes(f.key)),
+  );
+  const useSharedClient = () =>
+    update.mutate(
+      {
+        config: Object.fromEntries(
+          connector.fields.filter((f) => f.oauthClient).map((f) => [f.key, null]),
+        ),
+      },
+      {
+        onSuccess: () =>
+          setValues((current) => ({
+            ...current,
+            ...Object.fromEntries(
+              connector.fields.filter((f) => f.oauthClient).map((f) => [f.key, ""]),
+            ),
+          })),
+      },
+    );
+
+  const renderField = (field: ConfigField) => {
+    const stored = field.secret && install.secretsSet.includes(field.key);
+    const set = (value: string | boolean) =>
+      setValues((current) => ({ ...current, [field.key]: value }));
+    return (
+      <label key={field.key} className="block text-sm">
+        {field.label}
+        {field.required && " *"}
+        {field.type === "boolean" ? (
+          <input
+            type="checkbox"
+            className="ml-2"
+            checked={values[field.key] === true}
+            onChange={(e) => set(e.target.checked)}
+          />
+        ) : (
+          <Input
+            type={field.secret ? "password" : field.type === "number" ? "number" : "text"}
+            autoComplete={field.secret ? "new-password" : "off"}
+            required={field.required && !stored}
+            placeholder={stored ? "Saved — leave blank to keep" : ""}
+            value={String(values[field.key])}
+            onChange={(e) => set(e.target.value)}
+          />
+        )}
+        {field.description && <span className="text-xs text-neutral-500">{field.description}</span>}
+      </label>
+    );
+  };
+
+  const redirectHelp = connector.oauthRedirectUri && (
+    <div className="text-sm">
+      <p className="mb-1">
+        Add this redirect URI to your OAuth client
+        {connector.docsUrl && (
+          <>
+            {" "}
+            (
+            <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="underline">
+              setup guide
+            </a>
+            )
+          </>
+        )}
+        :
+      </p>
+      <CopyBlock text={connector.oauthRedirectUri} />
+    </div>
+  );
+
   const oauth = params.get("oauth");
 
   return (
@@ -105,66 +177,32 @@ function InstallView({ install }: { install: InstallDetail }) {
 
       <Card>
         <h2 className="mb-3 font-medium">Settings</h2>
-        {connector.oauthRedirectUri && (
-          <div className="mb-4 text-sm">
-            <p className="mb-1">
-              Add this redirect URI to your OAuth client
-              {connector.docsUrl && (
-                <>
-                  {" "}
-                  (
-                  <a
-                    href={connector.docsUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline"
-                  >
-                    setup guide
-                  </a>
-                  )
-                </>
-              )}
-              :
-            </p>
-            <CopyBlock text={connector.oauthRedirectUri} />
-          </div>
+        {shared && !ownClient && (
+          <p className="mb-3 text-sm">Click Connect below to link your account.</p>
         )}
         <form onSubmit={save} className="space-y-3">
+          {!shared && redirectHelp}
           <label className="block text-sm">
             Name
             <Input required value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          {connector.fields.map((field) => {
-            const stored = field.secret && install.secretsSet.includes(field.key);
-            const set = (value: string | boolean) =>
-              setValues((current) => ({ ...current, [field.key]: value }));
-            return (
-              <label key={field.key} className="block text-sm">
-                {field.label}
-                {field.required && " *"}
-                {field.type === "boolean" ? (
-                  <input
-                    type="checkbox"
-                    className="ml-2"
-                    checked={values[field.key] === true}
-                    onChange={(e) => set(e.target.checked)}
-                  />
-                ) : (
-                  <Input
-                    type={field.secret ? "password" : field.type === "number" ? "number" : "text"}
-                    autoComplete={field.secret ? "new-password" : "off"}
-                    required={field.required && !stored}
-                    placeholder={stored ? "Saved — leave blank to keep" : ""}
-                    value={String(values[field.key])}
-                    onChange={(e) => set(e.target.value)}
-                  />
+          {connector.fields.filter((f) => !(shared && f.oauthClient)).map(renderField)}
+          {shared && (
+            <details open={ownClient}>
+              <summary className="cursor-pointer text-sm">
+                Advanced: use your own OAuth client
+              </summary>
+              <div className="mt-3 space-y-3">
+                {redirectHelp}
+                {connector.fields.filter((f) => f.oauthClient).map(renderField)}
+                {ownClient && (
+                  <Button variant="outline" onClick={useSharedClient}>
+                    Use the shared client instead
+                  </Button>
                 )}
-                {field.description && (
-                  <span className="text-xs text-neutral-500">{field.description}</span>
-                )}
-              </label>
-            );
-          })}
+              </div>
+            </details>
+          )}
           <ErrorText error={update.error} />
           <Button type="submit" disabled={update.isPending}>
             Save

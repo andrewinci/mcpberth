@@ -33,6 +33,8 @@ export interface ConfigField {
   description?: string;
   required: boolean;
   secret: boolean;
+  /** Overrides the operator's OAuth client. */
+  oauthClient: boolean;
 }
 
 export interface CatalogEntry {
@@ -43,6 +45,8 @@ export interface CatalogEntry {
   docsUrl?: string;
   fields: ConfigField[];
   oauthRedirectUri?: string;
+  /** The operator supplies an OAuth client, so users need not bring one. */
+  sharedOAuthClient: boolean;
 }
 
 export interface Install {

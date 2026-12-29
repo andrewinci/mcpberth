@@ -8,7 +8,8 @@ export const connectors: ReadonlyMap<string, Connector> = new Map(
   [googleCalendar, echo].map((connector) => [connector.id, connector]),
 );
 
-export function configFields(connector: Connector): ConfigField[] {
+/** With a shared client, the fields overriding it become optional. */
+export function configFields(connector: Connector, hasSharedClient: boolean): ConfigField[] {
   return Object.entries(connector.configSchema.shape).map(([key, field]) => {
     const schema = field as z.ZodType;
     const optional = schema instanceof z.ZodOptional;
@@ -17,6 +18,7 @@ export function configFields(connector: Connector): ConfigField[] {
       title?: string;
       description?: string;
       secret?: boolean;
+      oauthClient?: boolean;
     };
     const inner = optional ? (schema.unwrap() as z.ZodType) : schema;
     return {
@@ -29,24 +31,30 @@ export function configFields(connector: Connector): ConfigField[] {
           : inner instanceof z.ZodBoolean
             ? "boolean"
             : "string",
-      required: !optional,
+      required: meta.oauthClient ? !hasSharedClient : !optional,
+      oauthClient: meta.oauthClient === true,
       secret: meta.secret === true,
     };
   });
 }
 
 export function redirectUri(baseUrl: string, connector: Connector): string {
-  return `${baseUrl}/oauth/callback/${connector.id}`;
+  return `${baseUrl}/oauth/callback/${connector.oauth!.provider}`;
 }
 
-export function catalogEntry(baseUrl: string, connector: Connector): CatalogEntry {
+export function catalogEntry(
+  baseUrl: string,
+  connector: Connector,
+  hasSharedClient: boolean,
+): CatalogEntry {
   return {
     id: connector.id,
     name: connector.name,
     description: connector.description,
     icon: connector.icon,
     docsUrl: connector.docsUrl,
-    fields: configFields(connector),
+    fields: configFields(connector, hasSharedClient),
+    sharedOAuthClient: hasSharedClient,
     oauthRedirectUri: connector.oauth ? redirectUri(baseUrl, connector) : undefined,
   };
 }

@@ -67,6 +67,11 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     return { user, row, connector };
   }
 
+  const hasSharedClient = (connector: Connector) => Boolean(installs.sharedClient(connector));
+  const fieldsOf = (connector: Connector) => configFields(connector, hasSharedClient(connector));
+  const entry = (connector: Connector) =>
+    catalogEntry(env.BASE_URL, connector, hasSharedClient(connector));
+
   function present(row: InstallRow, connector: Connector, slug: string): Install {
     return {
       id: row.id,
@@ -92,9 +97,9 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       config: row.configJson,
       secretsSet: installs
         .secretKeys(row.id)
-        .filter((key) => configFields(connector).some((f) => f.secret && f.key === key)),
+        .filter((key) => fieldsOf(connector).some((f) => f.secret && f.key === key)),
       tools,
-      connector: catalogEntry(env.BASE_URL, connector),
+      connector: entry(connector),
     };
   }
 
@@ -105,7 +110,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get("/api/catalog", async (request) => {
     requireUser(request);
-    return [...connectors.values()].map((c) => catalogEntry(env.BASE_URL, c));
+    return [...connectors.values()].map(entry);
   });
 
   app.get("/api/installs", async (request) => {
@@ -151,7 +156,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
   app.patch<ById>("/api/installs/:id", async (request) => {
     const { user, row, connector } = requireInstall(request);
     const body = parse(updateInstallSchema, request.body);
-    const fields = configFields(connector);
+    const fields = fieldsOf(connector);
     const config = { ...row.configJson };
     const secrets: Record<string, string | null> = {};
     let credentialsChanged = false;
@@ -181,10 +186,21 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
             credentialsChanged = true;
           }
         } else {
-          if (field.required && value !== config[field.key]) credentialsChanged = true;
+          if ((field.required || field.oauthClient) && value !== config[field.key]) {
+            credentialsChanged = true;
+          }
           if (value === undefined) delete config[field.key];
           else config[field.key] = value;
         }
+      }
+
+      const client = fields.filter((f) => f.oauthClient);
+      const given = client.filter((f) => values[f.key] !== undefined);
+      if (given.length > 0 && given.length < client.length) {
+        throw new HttpError(
+          400,
+          `Set both ${client.map((f) => f.label).join(" and ")}, or neither`,
+        );
       }
     }
 
@@ -264,9 +280,9 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.get<{
-    Params: { connectorId: string };
+    Params: { provider: string };
     Querystring: { state?: string; code?: string; error?: string };
-  }>("/oauth/callback/:connectorId", async (request, reply) => {
+  }>("/oauth/callback/:provider", async (request, reply) => {
     const user = requireUser(request);
     const { state = "", code, error } = request.query;
     const pending = db.select().from(oauthStates).where(eq(oauthStates.state, state)).get();
@@ -276,7 +292,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     db.delete(oauthStates).where(eq(oauthStates.state, state)).run();
     const row = installs.get(user.id, pending.installId);
     const connector = row && connectors.get(row.connectorId);
-    if (!row || connector?.id !== request.params.connectorId || !connector.oauth) {
+    if (!row || connector?.oauth?.provider !== request.params.provider) {
       throw new HttpError(400, "Install not found");
     }
 

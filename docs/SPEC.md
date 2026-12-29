@@ -119,12 +119,14 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 
 ### 6.1 Google Calendar connector (v1)
 
-- **Config** (per user, per install): `client_id`, `client_secret` (secret), optional `default_calendar_id`
+- **Shared client**: optional `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` serve all users; an
+  install may override them. A connection is tied to the client that created it.
+- **Config** (per user, per install): `client_id`, `client_secret` (secret), both optional with a shared client; optional `default_calendar_id`
   (default `primary`), optional `timezone` (default: from Google settings).
 - **OAuth**: user pastes their own Google Cloud OAuth client credentials, clicks **Connect**, completes
   Google consent (`https://www.googleapis.com/auth/calendar` scope, `access_type=offline`,
   `prompt=consent`). Refresh token stored encrypted. Redirect URI shown in the UI so the user can
-  register it in their Google Cloud project: `${BASE_URL}/oauth/callback/google-calendar`.
+  register it in their Google Cloud project: `${BASE_URL}/oauth/callback/google`.
 - **Tools**:
   - `list_calendars()`
   - `list_events({ calendarId?, timeMin?, timeMax?, query?, maxResults? })` — defaults to the next 7 days
@@ -191,7 +193,7 @@ PATCH  /api/installs/:id             { displayName?, enabled?, config? }   (secr
 POST   /api/installs/:id/test
 DELETE /api/installs/:id
 GET    /api/installs/:id/oauth/start  → 302 to provider
-GET    /oauth/callback/:connectorId   → provider redirects here → 302 back to install page
+GET    /oauth/callback/:provider      → provider redirects here → 302 back to install page
 GET    /api/usage?days=             own tool call stats and recent failures
 GET    /api/admin/usage?days=       (admin) stats across users, no error text
 GET    /metrics                     Prometheus; bearer METRICS_TOKEN, 404 if unset
@@ -218,6 +220,7 @@ GET    /healthz  (no auth)   GET /readyz (no auth)
 | `DATA_DIR` | no | default `/data` |
 | `PORT` | no | default `8080` |
 | `LOG_LEVEL` | no | default `info` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | shared Google OAuth client, both or neither |
 | `METRICS_TOKEN` | no | ≥16 chars; enables `/metrics` |
 
 Startup fails fast with a readable message if required vars are missing or malformed.

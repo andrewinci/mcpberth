@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { installSecrets, tokens } from "../src/db/schema.js";
 import { login, startApp, startOidc, type TestApp } from "./helpers.js";
@@ -179,9 +180,9 @@ describe("Google Calendar", () => {
     const start = await user.request(`${path}/oauth/start`);
     const authorize = new URL(start.location!);
     expect(authorize.searchParams.get("redirect_uri")).toBe(
-      "http://localhost:8080/oauth/callback/google-calendar",
+      "http://localhost:8080/oauth/callback/google",
     );
-    const callback = `/oauth/callback/google-calendar?code=abc&state=${authorize.searchParams.get("state")}`;
+    const callback = `/oauth/callback/google?code=abc&state=${authorize.searchParams.get("state")}`;
     expect((await user.request(callback)).location).toBe(`/installs/${created.id}?oauth=connected`);
     expect((await user.request(callback)).status).toBe(400);
     expect((await user.request(path)).body.status).toBe("connected");
@@ -321,5 +322,52 @@ describe("monitoring", () => {
 
   it("keeps metrics off without a token", async () => {
     expect((await fetch(`${server.url}/metrics`)).status).toBe(404);
+  });
+});
+
+describe("shared Google OAuth client", () => {
+  it("connects with no user credentials, and tracks which client issued the token", async () => {
+    google.refreshError = undefined;
+    const app = await startApp(provider.oidc.issuer.url!, {
+      fetch: fakeGoogle,
+      env: { GOOGLE_CLIENT_ID: "shared-id", GOOGLE_CLIENT_SECRET: "shared-secret" },
+    });
+    const user = await login(app);
+    const { body: created } = await user.request("/api/installs", "POST", {
+      connectorId: "google-calendar",
+    });
+    const path = `/api/installs/${created.id}`;
+    expect(created.status).toBe("disconnected");
+    expect(created.connector.sharedOAuthClient).toBe(true);
+    expect(JSON.stringify(created)).not.toContain("shared-secret");
+
+    const connectAccount = async () => {
+      const start = await user.request(`${path}/oauth/start`);
+      const authorize = new URL(start.location!);
+      const state = authorize.searchParams.get("state");
+      await user.request(`/oauth/callback/google?code=abc&state=${state}`);
+      return authorize.searchParams.get("client_id");
+    };
+    expect(await connectAccount()).toBe("shared-id");
+    expect((await user.request(path)).body.status).toBe("connected");
+
+    const half = await user.request(path, "PATCH", { config: { client_id: "mine" } });
+    expect(half.status).toBe(400);
+    const own = await user.request(path, "PATCH", {
+      config: { client_id: "mine", client_secret: "my-secret" },
+    });
+    expect(own.body.status).toBe("disconnected");
+    expect(await connectAccount()).toBe("mine");
+
+    const back = await user.request(path, "PATCH", {
+      config: { client_id: null, client_secret: null },
+    });
+    expect(back.body).toMatchObject({ status: "disconnected", secretsSet: [] });
+    await connectAccount();
+
+    // The operator switching clients must not leave installs looking connected.
+    app.db.delete(installSecrets).where(eq(installSecrets.key, "oauth_client_id")).run();
+    expect((await user.request(path)).body.status).toBe("disconnected");
+    await app.app.close();
   });
 });

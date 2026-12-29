@@ -1,7 +1,14 @@
 import type { OAuthStatus } from "@mcpberth/shared";
 import type { z } from "zod";
 
+export interface OAuthClient {
+  clientId: string;
+  clientSecret: string;
+}
+
 export interface InstallContext {
+  /** The operator's OAuth client for this connector's provider, if configured. */
+  sharedClient?: OAuthClient;
   installId: string;
   /** Non-secret config values. */
   config: Record<string, string | number | boolean>;
@@ -36,9 +43,14 @@ export interface Connector {
   description: string;
   icon: string;
   docsUrl?: string;
-  /** Fields with `.meta({ secret: true })` are encrypted and write-only. */
+  /**
+   * Fields with `.meta({ secret: true })` are encrypted and write-only. Fields with
+   * `.meta({ oauthClient: true })` override the shared OAuth client: set all of them or none.
+   */
   configSchema: z.ZodObject;
   oauth?: {
+    /** Connectors of one provider share a redirect URI and the operator's OAuth client. */
+    provider: string;
     authorize(
       ctx: InstallContext,
       params: { redirectUri: string; state: string; codeChallenge: string },

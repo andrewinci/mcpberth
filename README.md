@@ -49,6 +49,7 @@ docker run -d --env-file .env -p 8080:8080 -v mcpberth-data:/data \
 | `PORT`                                                | `8080`  |                              |
 | `LOG_LEVEL`                                           | `info`  |                              |
 | `RATE_LIMIT_PER_MINUTE`                               | `120`   | MCP requests per token       |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`            |         | Shared Google OAuth client   |
 | `METRICS_TOKEN`                                       |         | Enables `/metrics`           |
 | `TOOL_TIMEOUT_MS`                                     | `30000` | Per tool call                |
 

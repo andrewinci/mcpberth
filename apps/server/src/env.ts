@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { OAuthClient } from "./connectors/types.js";
 
 const list = z
   .string()
@@ -33,6 +34,8 @@ const schema = z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     METRICS_TOKEN: z.string().min(16).optional(),
     TOOL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   })
@@ -48,6 +51,7 @@ const schema = z
     };
     const oidc = group(["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"]);
     const password = group(["ADMIN_USERNAME", "ADMIN_PASSWORD"]);
+    group(["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]);
     if (!oidc && !password) {
       ctx.addIssue({
         code: "custom",
@@ -100,4 +104,10 @@ export function isUserAllowed(env: Env, user: Identity): boolean {
 export function isAdmin(env: Env, user: Identity): boolean {
   if (user.oidcIssuer === LOCAL_ISSUER) return user.oidcSubject === env.ADMIN_USERNAME;
   return env.ADMIN_EMAILS.includes(user.email.toLowerCase());
+}
+
+/** OAuth clients the operator provides for all users, by connector OAuth provider. */
+export function oauthClients(env: Env): Record<string, OAuthClient> {
+  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = env;
+  return clientId && clientSecret ? { google: { clientId, clientSecret } } : {};
 }
