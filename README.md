@@ -52,6 +52,7 @@ docker run -d --env-file .env -p 8080:8080 -v mcpberth-data:/data \
 | `RATE_LIMIT_PER_MINUTE`                               | `120`   | MCP requests per token         |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`            |         | Required for Google connectors |
 | `OPENCODE_URLS`                                       |         | OpenCode servers users may use |
+| `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`                |         | For Telegram (your account)    |
 | `METRICS_TOKEN`                                       |         | Enables `/metrics`             |
 | `TOOL_TIMEOUT_MS`                                     | `30000` | Per tool call                  |
 

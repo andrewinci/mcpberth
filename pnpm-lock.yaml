@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  better-sqlite3: ^13.2.0
+
 importers:
 
   .:
@@ -38,6 +41,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.3
         version: 1.32.3(zod@4.6.7)
+      '@mtcute/node':
+        specifier: ^0.32.9
+        version: 0.32.9
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0
@@ -661,6 +667,23 @@ packages:
   '@fastify/static@11.0.0':
     resolution: {integrity: sha512-QCa8K1wesN35bBXnI0zmXJWjUoisrTtiaXJpbGBUjWH6vATzQ9B0Z4GVjmoF08N7CtLHAOvUWzpUqxrFIJBuMQ==}
 
+  '@fuman/io@0.0.24':
+    resolution: {integrity: sha512-z+k7lzQ2XSuAY4kRqpzXRE3SLeRwo+1FQK5S0hKxs44aULFndjOJDdzco3I9dmf1KqMuma+LdWRgJs9TqGothg==}
+
+  '@fuman/net@0.0.24':
+    resolution: {integrity: sha512-g9rUP43+tfT/wiQYFd8IMGjUUZjWg9slGtvcsnT1scmJKIyRGPcDGVqQw8ziFYFSO7CqpIPd2YUqYdbTbKNu1g==}
+
+  '@fuman/node@0.0.24':
+    resolution: {integrity: sha512-K4deYnW1showAba0PxAFt70CB1aWAa5SqtTgdbB6HM+4tMtoAKK+e6jn7WrCKtqzsJWJOG0+1M4qXn8yRz2lOg==}
+    peerDependencies:
+      ws: ^8.18.1
+    peerDependenciesMeta:
+      ws:
+        optional: true
+
+  '@fuman/utils@0.0.24':
+    resolution: {integrity: sha512-sQxT4Eeg5BjXTEAF7TTynWjpewAZhg/xJRq1w2CvZL7jMFhEaqp+EfGcWQs11gQrvwEG7DnikJjEh/tkMKnA7g==}
+
   '@hono/node-server@2.2.0':
     resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
     engines: {node: '>=22.12.0'}
@@ -728,6 +751,27 @@ packages:
     peerDependenciesMeta:
       '@cfworker/json-schema':
         optional: true
+
+  '@mtcute/core@0.32.9':
+    resolution: {integrity: sha512-YY2YwfFasY6paVtuNP8U9l41+qB9cZgr6EVbjun+CQEzN72qUkrQNKJJVWkpm5o8U75onypUP1XYRaTOI1fkKw==}
+
+  '@mtcute/file-id@0.32.9':
+    resolution: {integrity: sha512-UShN5uJok+8p0Hwa4A+YvXZCpva7KERKzoAO4XPF9q6Ts/3bJ2bmrGGW9fnRNDRQReX+xCok5BG1XtPNZuWLPw==}
+
+  '@mtcute/html-parser@0.32.9':
+    resolution: {integrity: sha512-ntjIr9Ipww7uLJXQWjAB4MYeRB6XffI4XFiAxtg0Ff/Q7FL04Sjij+za3CPued/MmBQC5Ejuu96lIfQY4BhN1g==}
+
+  '@mtcute/markdown-parser@0.32.9':
+    resolution: {integrity: sha512-qm8drStO6CoU9FfV6Lr1rIEe2e23IrJKyZ8KwtjtVzW3xzwIrulnNbIAg4ua1JACJBiLu2Nk/B6iWoAvuIp/QA==}
+
+  '@mtcute/node@0.32.9':
+    resolution: {integrity: sha512-VypkNmBUwgOqAHbEKn96EirqaHk2VgneGq4xTLaBtnLl5veuv6+tYhVvA/4t9szigQ6BYgzpiwCNZja+VXVCGw==}
+
+  '@mtcute/tl-runtime@0.32.9':
+    resolution: {integrity: sha512-rJDKjYUwT2gH5ats9ckqjb7bTOGMAbrhRPc6IQMkcfx+87lnqFactyobGuDmFvCxC383/OxM+DCrCncd95ffvg==}
+
+  '@mtcute/wasm@0.32.9':
+    resolution: {integrity: sha512-LD1V7Y1H96/S9L8R2sZMUrxhRDPbxFgSZahVszYS817nI/KcXCw//z+mT5wU8dDWcEVpunWlKaSeEct/9LWfKw==}
 
   '@opentelemetry/api@1.10.0':
     resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
@@ -1103,6 +1147,9 @@ packages:
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
 
+  '@types/events@3.0.0':
+    resolution: {integrity: sha512-EaObqwIvayI5a8dCzhFrjKzVwKLxjoG9T6Ppd5CEo07LRKfQ8Yokw54r5+Wq7FaBQ+yXRvQAYPrHwya1/UFt9g==}
+
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
 
@@ -1474,6 +1521,19 @@ packages:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
 
+  dom-serializer@2.0.0:
+    resolution: {integrity: sha512-wIkAryiqt/nV5EQKqQpo3SToSOV9J0DnbJqwK7Wv/Trc92zIAYZ4FlMu+JPFW1DfGFt81ZTCGgDEabffXeLyJg==}
+
+  domelementtype@2.3.0:
+    resolution: {integrity: sha512-OLETBj6w0OsagBwdXnPdN0cnMfF9opN69co+7ZrbfPGrdpPVNBUj02spi6B1N7wChLQiPn4CSH/zJvXw56gmHw==}
+
+  domhandler@5.0.3:
+    resolution: {integrity: sha512-cgwlv/1iFQiFnU96XXgROh8xTeetsnJiDsTc7TYCLFd9+/WNkIqPTxiM/8pSd8VIrhXGTf1Ny1q1hquVqDJB5w==}
+    engines: {node: '>= 4'}
+
+  domutils@3.2.2:
+    resolution: {integrity: sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==}
+
   drizzle-kit@0.31.11:
     resolution: {integrity: sha512-YCYqxTLIB2OCqf6w9/Vef13baBVbwQIPcbT4Y56AfO6B9ajZhDhD8Jkveg/hJvT/iuMloKD/IYYkyMMNhr7Kqg==}
     hasBin: true
@@ -1499,7 +1559,7 @@ packages:
       '@upstash/redis': '>=1.34.7'
       '@vercel/postgres': '>=0.8.0'
       '@xata.io/client': '*'
-      better-sqlite3: '>=7'
+      better-sqlite3: ^13.2.0
       bun-types: '*'
       expo-sqlite: '>=14.0.0'
       gel: '>=2'
@@ -1587,6 +1647,14 @@ packages:
   enhanced-resolve@5.27.3:
     resolution: {integrity: sha512-2NjfiEb9rnQdwYRribMsOKy+XV7pCs4tMw3Irqmdfw6re4dHxGdTkrbdXH54kdkOy2SOPN191ORPDpWN4K9zQQ==}
     engines: {node: '>=10.13.0'}
+
+  entities@4.5.0:
+    resolution: {integrity: sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==}
+    engines: {node: '>=0.12'}
+
+  entities@7.0.1:
+    resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
+    engines: {node: '>=0.12'}
 
   es-define-property@1.0.1:
     resolution: {integrity: sha512-e3nRfgfUZ4rNGL232gUgX06QNyyez04KdjFrF+LTRoOXmrOgFKDg4BCdsjW8EnT69eqdYGmRpJwiPVYNrCaW3g==}
@@ -1837,6 +1905,9 @@ packages:
     resolution: {integrity: sha512-ORUEDMQ9CkwDKKg4hAwMiCQ4famgD9kSsVzpfsDlyviBRWJ1As3M9yaJvpIH702Ru7MJGFnOLeabeHKxwqE/5A==}
     engines: {node: '>=22.18.0'}
 
+  htmlparser2@10.1.0:
+    resolution: {integrity: sha512-VTZkM9GWRAtEpveh7MSF6SjjrpNVNNVJfFup7xTY3UpFtm67foy9HDVXneLtFVt4pMz5kZtgNcvCniNFb1hlEQ==}
+
   http-errors@2.0.1:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
     engines: {node: '>= 0.8'}
@@ -2010,6 +2081,9 @@ packages:
   locate-path@6.0.0:
     resolution: {integrity: sha512-iPZK6eYjbxRu3uB4/WZ3EsEIMJFMqAoopl3R+zuq0UjcAm/MO6KCweDgPfP3elTztoKP3KtnVHxTn2NHBSDVUw==}
     engines: {node: '>=10'}
+
+  long@5.3.2:
+    resolution: {integrity: sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==}
 
   lru-cache@11.6.8:
     resolution: {integrity: sha512-i5hM0ZXY5JtjWdztpdosleuUR+K6aeGoSVFH/Z7lDjIqUnnBtE/2HtDUvlunLvWM1o/iGRUmjzV6mN1iDgtCyA==}
@@ -3001,6 +3075,23 @@ snapshots:
       fastq: 1.20.5
       glob: 14.0.9
 
+  '@fuman/io@0.0.24':
+    dependencies:
+      '@fuman/utils': 0.0.24
+
+  '@fuman/net@0.0.24':
+    dependencies:
+      '@fuman/io': 0.0.24
+      '@fuman/utils': 0.0.24
+
+  '@fuman/node@0.0.24':
+    dependencies:
+      '@fuman/io': 0.0.24
+      '@fuman/net': 0.0.24
+      '@fuman/utils': 0.0.24
+
+  '@fuman/utils@0.0.24': {}
+
   '@hono/node-server@2.2.0(hono@4.13.28)':
     dependencies:
       hono: 4.13.28
@@ -3073,6 +3164,53 @@ snapshots:
       zod-to-json-schema: 3.25.2(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
+
+  '@mtcute/core@0.32.9':
+    dependencies:
+      '@fuman/io': 0.0.24
+      '@fuman/net': 0.0.24
+      '@fuman/utils': 0.0.24
+      '@mtcute/file-id': 0.32.9
+      '@mtcute/tl-runtime': 0.32.9
+      '@types/events': 3.0.0
+      long: 5.3.2
+
+  '@mtcute/file-id@0.32.9':
+    dependencies:
+      '@fuman/utils': 0.0.24
+      '@mtcute/tl-runtime': 0.32.9
+      long: 5.3.2
+
+  '@mtcute/html-parser@0.32.9':
+    dependencies:
+      '@mtcute/core': 0.32.9
+      htmlparser2: 10.1.0
+      long: 5.3.2
+
+  '@mtcute/markdown-parser@0.32.9':
+    dependencies:
+      '@mtcute/core': 0.32.9
+      long: 5.3.2
+
+  '@mtcute/node@0.32.9':
+    dependencies:
+      '@fuman/net': 0.0.24
+      '@fuman/node': 0.0.24
+      '@fuman/utils': 0.0.24
+      '@mtcute/core': 0.32.9
+      '@mtcute/html-parser': 0.32.9
+      '@mtcute/markdown-parser': 0.32.9
+      '@mtcute/wasm': 0.32.9
+      better-sqlite3: 13.2.0
+    transitivePeerDependencies:
+      - ws
+
+  '@mtcute/tl-runtime@0.32.9':
+    dependencies:
+      '@fuman/utils': 0.0.24
+      long: 5.3.2
+
+  '@mtcute/wasm@0.32.9': {}
 
   '@opentelemetry/api@1.10.0': {}
 
@@ -3299,6 +3437,8 @@ snapshots:
   '@types/deep-eql@4.0.2': {}
 
   '@types/estree@1.0.11': {}
+
+  '@types/events@3.0.0': {}
 
   '@types/json-schema@7.0.15': {}
 
@@ -3643,6 +3783,24 @@ snapshots:
 
   detect-libc@2.1.2: {}
 
+  dom-serializer@2.0.0:
+    dependencies:
+      domelementtype: 2.3.0
+      domhandler: 5.0.3
+      entities: 4.5.0
+
+  domelementtype@2.3.0: {}
+
+  domhandler@5.0.3:
+    dependencies:
+      domelementtype: 2.3.0
+
+  domutils@3.2.2:
+    dependencies:
+      dom-serializer: 2.0.0
+      domelementtype: 2.3.0
+      domhandler: 5.0.3
+
   drizzle-kit@0.31.11:
     dependencies:
       '@drizzle-team/brocli': 0.10.2
@@ -3670,6 +3828,10 @@ snapshots:
     dependencies:
       graceful-fs: 4.2.12
       tapable: 2.3.6
+
+  entities@4.5.0: {}
+
+  entities@7.0.1: {}
 
   es-define-property@1.0.1: {}
 
@@ -4054,6 +4216,13 @@ snapshots:
 
   hookified@3.3.1: {}
 
+  htmlparser2@10.1.0:
+    dependencies:
+      domelementtype: 2.3.0
+      domhandler: 5.0.3
+      domutils: 3.2.2
+      entities: 7.0.1
+
   http-errors@2.0.1:
     dependencies:
       depd: 2.0.0
@@ -4182,6 +4351,8 @@ snapshots:
   locate-path@6.0.0:
     dependencies:
       p-locate: 5.0.0
+
+  long@5.3.2: {}
 
   lru-cache@11.6.8: {}
 

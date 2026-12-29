@@ -7,13 +7,13 @@ import { googleDrive } from "./google-drive.js";
 import { googleTasks } from "./google-tasks.js";
 import { opencode } from "./opencode.js";
 import { telegram } from "./telegram.js";
+import { telegramAccount } from "./telegram-account.js";
 import type { Connector, ConnectorSettings } from "./types.js";
 
 export const connectors: ReadonlyMap<string, Connector> = new Map(
-  [googleCalendar, gmail, googleDrive, googleTasks, opencode, telegram, echo].map((connector) => [
-    connector.id,
-    connector,
-  ]),
+  [googleCalendar, gmail, googleDrive, googleTasks, opencode, telegram, telegramAccount, echo].map(
+    (connector) => [connector.id, connector],
+  ),
 );
 
 export function configFields(connector: Connector): ConfigField[] {
@@ -61,11 +61,13 @@ export function unavailableReason(
 ): string | undefined {
   const provider = connector.oauth?.provider;
   const missing =
-    provider && !settings.oauthClients[provider]
-      ? providerEnv[provider]!
-      : connector.usesAllowedServers && settings.allowedServers.length === 0
-        ? ["OPENCODE_URLS"]
-        : undefined;
+    connector.signIn && !settings.telegramApp
+      ? ["TELEGRAM_API_ID", "TELEGRAM_API_HASH"]
+      : provider && !settings.oauthClients[provider]
+        ? providerEnv[provider]!
+        : connector.usesAllowedServers && settings.allowedServers.length === 0
+          ? ["OPENCODE_URLS"]
+          : undefined;
   if (!missing) return undefined;
   const noun = missing.length > 1 ? "variables" : "variable";
   return `To enable this connector, set the ${missing.join(" and ")} environment ${noun} and restart mcpberth.`;
@@ -82,6 +84,8 @@ export function catalogEntry(
     description: connector.description,
     icon: connector.icon,
     docsUrl: connector.docsUrl,
+    highlights: connector.highlights,
+    signIn: Boolean(connector.signIn),
     fields: configFields(connector),
     unavailable,
     oauthRedirectUri: connector.oauth ? redirectUri(baseUrl, connector) : undefined,

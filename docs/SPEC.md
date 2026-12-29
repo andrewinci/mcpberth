@@ -148,7 +148,10 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
   `OPENCODE_URLS` are reachable and redirects are refused; unavailable without any.
 - **Telegram**: a bot (token per user) reads recent messages sent to it and replies, optionally limited
   to allowed chats.
-- Tools may start switched off (`send_message`, `reply_permission`).
+- **Telegram (your account)**: MTProto user session (mtcute) created by a phone, code and 2FA sign-in
+  on the install page (`POST /api/installs/:id/sign-in`). Lists, reads, searches, sends and marks read;
+  the last two start off. Disconnecting or deleting the install ends the session.
+- Tools may start switched off (`send_message`, `reply_permission`, `mark_read`).
 
 ## 7. MCP endpoint behaviour
 
@@ -238,6 +241,7 @@ GET    /healthz  (no auth)   GET /readyz (no auth)
 | `LOG_LEVEL` | no | default `info` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google OAuth client, both or neither; required for Google connectors |
 | `OPENCODE_URLS` | no | OpenCode servers users may use; required for that connector |
+| `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` | no | required for the Telegram account connector |
 | `METRICS_TOKEN` | no | ≥16 chars; enables `/metrics` |
 
 Startup fails fast with a readable message if required vars are missing or malformed.

@@ -4,3 +4,6 @@ packages:
 allowBuilds:
   better-sqlite3: true
   esbuild: true
+# One copy of the native module for us and for mtcute.
+overrides:
+  better-sqlite3: ^13.2.0

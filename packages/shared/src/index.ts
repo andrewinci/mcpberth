@@ -52,6 +52,9 @@ export interface CatalogEntry {
   name: string;
   description: string;
   icon: string;
+  highlights?: string[];
+  /** Connected by signing in on the install page. */
+  signIn: boolean;
   docsUrl?: string;
   fields: ConfigField[];
   oauthRedirectUri?: string;
@@ -79,7 +82,7 @@ export interface InstallTool {
 }
 
 export interface InstallDetail extends Install {
-  /** An OAuth account is linked. Always false for connectors without OAuth. */
+  /** An account is linked. Always false for connectors without one. */
   connected: boolean;
   config: Record<string, string | number | boolean>;
   secretsSet: string[];
@@ -156,3 +159,12 @@ export interface Usage {
   tools: ToolStats[];
   recentFailures: ToolFailure[];
 }
+
+export const signInSchema = z.union([
+  z.object({ phone: z.string().regex(/^\+\d{6,15}$/, "Use the form +441234567890") }),
+  z.object({ code: z.string().trim().min(3).max(10) }),
+  z.object({ password: z.string().min(1).max(200) }),
+]);
+
+export type SignInInput = z.output<typeof signInSchema>;
+export type SignInStep = "code_required" | "password_required" | "connected";

@@ -75,7 +75,12 @@ const chatId = z
 
 export const telegram: Connector = {
   id: "telegram",
-  name: "Telegram",
+  name: "Telegram bot",
+  highlights: [
+    "Acts as a bot, not as you",
+    "Sees only messages sent to the bot, from the last 24 hours",
+    "Needs a token from @BotFather: your account is not exposed",
+  ],
   description: "Read messages sent to your bot, and reply as the bot.",
   icon: "📨",
   docsUrl: "https://github.com/andrewinci/mcpberth/blob/main/docs/telegram.md",

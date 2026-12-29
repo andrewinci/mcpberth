@@ -57,6 +57,13 @@ export function Connectors() {
               {connector.name} {connector.unavailable && <StatusBadge status="unavailable" />}
             </h3>
             <p className="mb-3 text-sm text-neutral-500">{connector.description}</p>
+            {connector.highlights && (
+              <ul className="mb-3 list-disc space-y-1 pl-5 text-sm">
+                {connector.highlights.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            )}
             {connector.unavailable ? (
               <Unavailable connector={connector} />
             ) : (

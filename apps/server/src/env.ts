@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { OAuthClient } from "./connectors/types.js";
+import type { OAuthClient, TelegramApp } from "./connectors/types.js";
 
 const list = z
   .string()
@@ -46,6 +46,8 @@ const schema = z
           .filter(Boolean),
       )
       .pipe(z.array(httpUrl)),
+    TELEGRAM_API_ID: z.coerce.number().int().positive().optional(),
+    TELEGRAM_API_HASH: z.string().min(1).optional(),
     METRICS_TOKEN: z.string().min(16).optional(),
     TOOL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   })
@@ -117,6 +119,11 @@ export function isAdmin(env: Env, user: Identity): boolean {
 }
 
 /** OAuth clients the operator provides for all users, by connector OAuth provider. */
+export function telegramApp(env: Env): TelegramApp | undefined {
+  const { TELEGRAM_API_ID: apiId, TELEGRAM_API_HASH: apiHash } = env;
+  return apiId && apiHash ? { apiId, apiHash } : undefined;
+}
+
 export function oauthClients(env: Env): Record<string, OAuthClient> {
   const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = env;
   return clientId && clientSecret ? { google: { clientId, clientSecret } } : {};

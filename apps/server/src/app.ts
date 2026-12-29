@@ -8,7 +8,7 @@ import Fastify from "fastify";
 import type { AppContext } from "./context.js";
 import { SecretBox, sha256 } from "./crypto.js";
 import type { Db } from "./db/index.js";
-import { type Env, oauthClients } from "./env.js";
+import { type Env, oauthClients, telegramApp } from "./env.js";
 import { Sessions } from "./mcp/sessions.js";
 import { apiRoutes } from "./routes/api.js";
 import { authRoutes } from "./routes/auth.js";
@@ -40,6 +40,7 @@ export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch
     installs: new Installs(db, new SecretBox(env.MCPBERTH_ENCRYPTION_KEY), options.fetch ?? fetch, {
       oauthClients: oauthClients(env),
       allowedServers: env.OPENCODE_URLS,
+      telegramApp: telegramApp(env),
     }),
     tokens: new Tokens(db),
     sessions,

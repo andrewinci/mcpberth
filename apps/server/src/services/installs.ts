@@ -111,6 +111,7 @@ export class Installs {
       oauthClient:
         this.settings.oauthClients[connectors.get(row.connectorId)?.oauth?.provider ?? ""],
       allowedServers: this.settings.allowedServers,
+      telegramApp: this.settings.telegramApp,
       config: row.configJson,
       getSecret: (key) => this.getSecret(row.id, key),
       setSecret: (key, value) => this.setSecret(row.id, key, value),
@@ -129,17 +130,19 @@ export class Installs {
         (field.secret ? !secrets.has(field.key) : row.configJson[field.key] === undefined),
     );
     if (missing) return "needs_config";
-    if (!connector.oauth) return "ready";
+    const account = connector.oauth ?? connector.signIn;
+    if (!account) return "ready";
     try {
-      return connector.oauth.status(this.context(row, AbortSignal.timeout(5_000)));
+      return account.status(this.context(row, AbortSignal.timeout(5_000)));
     } catch {
       return "error";
     }
   }
 
   isConnected(row: InstallRow, connector: Connector): boolean {
-    if (!connector.oauth || this.unavailable(connector)) return false;
-    return connector.oauth.status(this.context(row, AbortSignal.timeout(5_000))) === "connected";
+    const account = connector.oauth ?? connector.signIn;
+    if (!account || this.unavailable(connector)) return false;
+    return account.status(this.context(row, AbortSignal.timeout(5_000))) === "connected";
   }
 
   /** Enabled installs whose connector can be used. */

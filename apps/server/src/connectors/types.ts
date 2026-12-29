@@ -1,5 +1,13 @@
-import type { FieldOptions, OAuthStatus } from "@mcpberth/shared";
+import type { FieldOptions, OAuthStatus, SignInInput, SignInStep } from "@mcpberth/shared";
 import type { z } from "zod";
+
+export type { SignInStep };
+
+/** Identifies mcpberth to Telegram; obtained by the operator. */
+export interface TelegramApp {
+  apiId: number;
+  apiHash: string;
+}
 
 export interface OAuthClient {
   clientId: string;
@@ -8,11 +16,13 @@ export interface OAuthClient {
 
 /** What the operator's environment provides to connectors. */
 export interface ConnectorSettings {
+  telegramApp?: TelegramApp;
   oauthClients: Record<string, OAuthClient>;
   allowedServers: string[];
 }
 
 export interface InstallContext {
+  telegramApp?: TelegramApp;
   /** The operator's OAuth client for this connector's provider, if configured. */
   oauthClient?: OAuthClient;
   /** Server addresses the operator allows connectors to call. */
@@ -53,6 +63,8 @@ export interface Connector {
   name: string;
   description: string;
   icon: string;
+  /** Short points that set this connector apart, shown in the catalog. */
+  highlights?: string[];
   docsUrl?: string;
   /** Talks to servers the operator lists, and is unavailable without any. */
   usesAllowedServers?: boolean;
@@ -79,6 +91,13 @@ export interface Connector {
     ): Promise<SecretsToStore>;
     status(ctx: InstallContext): OAuthStatus;
     /** Secret keys removed on disconnect, or when the config changes. */
+    secretKeys: string[];
+  };
+  /** A multi-step sign-in done on the install page, for services without OAuth. */
+  signIn?: {
+    status(ctx: InstallContext): OAuthStatus;
+    step(ctx: InstallContext, input: SignInInput): Promise<SignInStep>;
+    signOut(ctx: InstallContext): Promise<void>;
     secretKeys: string[];
   };
   options?(ctx: InstallContext): Promise<FieldOptions>;

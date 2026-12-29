@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { Combobox } from "../components/Combobox";
+import { SignIn } from "../components/SignIn";
 import { Unavailable } from "../components/Unavailable";
 import { Button, buttonClass, Card, ErrorText, Input, StatusBadge, Title } from "../components/ui";
 
@@ -61,7 +62,8 @@ function InstallView({ install }: { install: InstallDetail }) {
     },
   });
   const usesOAuth = Boolean(connector.oauthRedirectUri);
-  const configurable = !usesOAuth || install.connected;
+  const hasAccount = usesOAuth || connector.signIn;
+  const configurable = !hasAccount || install.connected;
   const options = useQuery({
     queryKey: ["install-options", install.id],
     queryFn: () => api<FieldOptions>(`${path}/options`),
@@ -162,7 +164,7 @@ function InstallView({ install }: { install: InstallDetail }) {
 
       {connector.unavailable && <Unavailable connector={connector} />}
 
-      {usesOAuth && !connector.unavailable && (
+      {hasAccount && !connector.unavailable && (
         <Card>
           <h2 className="mb-2 font-medium">1. Connect your account</h2>
           {install.connected ? (
@@ -172,6 +174,13 @@ function InstallView({ install }: { install: InstallDetail }) {
                 Disconnect
               </Button>
             </div>
+          ) : connector.signIn ? (
+            <SignIn
+              path={path}
+              onConnected={() =>
+                queryClient.invalidateQueries({ queryKey: ["install", install.id] })
+              }
+            />
           ) : (
             <a href={`${path}/oauth/start`} className={buttonClass()}>
               Connect
@@ -182,7 +191,7 @@ function InstallView({ install }: { install: InstallDetail }) {
       )}
 
       <Card>
-        <h2 className="mb-3 font-medium">{usesOAuth ? "2. Settings" : "Settings"}</h2>
+        <h2 className="mb-3 font-medium">{hasAccount ? "2. Settings" : "Settings"}</h2>
         {!configurable && (
           <p className="mb-3 text-sm text-neutral-500">
             Connect your account to choose its settings.

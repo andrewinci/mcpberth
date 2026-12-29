@@ -3,6 +3,8 @@ import {
   type AdminHealth,
   createInstallSchema,
   createTokenSchema,
+  signInSchema,
+  type SignInStep,
   type Install,
   type InstallDetail,
   type Me,
@@ -181,7 +183,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     let credentialsChanged = false;
 
     if (body.config) {
-      if (connector.oauth) requireConnected(row, connector);
+      if (connector.oauth || connector.signIn) requireConnected(row, connector);
       // Omitted or blank secrets keep their stored value; null or blank clears a plain field.
       const merged: Record<string, unknown> = { ...config };
       for (const field of fields.filter((f) => f.secret)) {
@@ -243,7 +245,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get<ById>("/api/installs/:id/options", async (request) => {
     const { row, connector } = requireInstall(request);
     if (!connector.options) return {};
-    if (connector.oauth) requireConnected(row, connector);
+    if (connector.oauth || connector.signIn) requireConnected(row, connector);
     try {
       const signal = AbortSignal.timeout(env.TOOL_TIMEOUT_MS);
       return await connector.options(installs.context(row, signal));
@@ -253,8 +255,41 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     }
   });
 
+  /** Ends a signed-in session with the service, not only our copy of it. */
+  async function signOut(row: InstallRow, connector: Connector) {
+    if (!connector.signIn || installs.unavailable(connector)) return;
+    const signal = AbortSignal.timeout(env.TOOL_TIMEOUT_MS);
+    await connector.signIn.signOut(installs.context(row, signal));
+  }
+
+  app.post<ById>("/api/installs/:id/sign-in", async (request): Promise<{ step: SignInStep }> => {
+    const { user, row, connector } = requireInstall(request);
+    if (!connector.signIn) throw new HttpError(400, "This connector has no sign-in");
+    requireAvailable(connector);
+    const input = parse(signInSchema, request.body);
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new HttpError(400, "The service did not answer in time")),
+        env.TOOL_TIMEOUT_MS,
+      );
+    });
+    try {
+      const context = installs.context(row, AbortSignal.timeout(env.TOOL_TIMEOUT_MS));
+      const step = await Promise.race([connector.signIn.step(context, input), timeout]);
+      if (step === "connected") sessions.toolsChanged(user.id);
+      return { step };
+    } catch (error) {
+      if (error instanceof ConnectorError) throw new HttpError(400, error.message);
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
   app.delete<ById>("/api/installs/:id", async (request, reply) => {
-    const { user, row } = requireInstall(request);
+    const { user, row, connector } = requireInstall(request);
+    await signOut(row, connector);
     db.delete(installsTable).where(eq(installsTable.id, row.id)).run();
     sessions.toolsChanged(user.id);
     return reply.code(204).send();
@@ -308,6 +343,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.post<ById>("/api/installs/:id/oauth/disconnect", async (request) => {
     const { user, row, connector } = requireInstall(request);
+    await signOut(row, connector);
     for (const key of connector.oauth?.secretKeys ?? []) installs.setSecret(row.id, key, null);
     // Choices made from this account's data mean nothing for the next one.
     const config = { ...row.configJson };
