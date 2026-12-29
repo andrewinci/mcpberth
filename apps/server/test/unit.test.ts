@@ -64,6 +64,21 @@ it("limits requests per minute", () => {
   expect(limiter.hit("a", 60_000)).toBe(0);
 });
 
+it("forgets keys whose window has passed", () => {
+  const limiter = new RateLimiter(1);
+  for (let i = 0; i < 1000; i++) limiter.hit(`ip-${i}`, 0);
+  limiter.hit("late", 60_000);
+  expect(limiter["windows"].size).toBe(1);
+});
+
+it("reads TRUST_PROXY as a flag or a list of addresses", () => {
+  expect(loadEnv(env).TRUST_PROXY).toBe(false);
+  expect(loadEnv({ ...env, TRUST_PROXY: "true" }).TRUST_PROXY).toBe(true);
+  expect(loadEnv({ ...env, TRUST_PROXY: "10.0.0.1, 172.16.0.0/12" }).TRUST_PROXY).toBe(
+    "10.0.0.1,172.16.0.0/12",
+  );
+});
+
 it("computes free slots around overlapping busy periods", () => {
   const at = (time: string) => `2026-01-01T${time}:00.000Z`;
   const busy = [

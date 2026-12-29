@@ -96,6 +96,28 @@ describe("auth and API", () => {
     expect((await alice.request("/api/admin/users")).body).toHaveLength(2);
     await alice.request(`/api/installs/${install.id}`, "DELETE");
   });
+
+  it("sends security headers", async () => {
+    const response = await fetch(`${server.url}/healthz`);
+    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    // BASE_URL is http in tests, so no HSTS.
+    expect(response.headers.get("strict-transport-security")).toBeNull();
+  });
+
+  it("signs out on POST with the CSRF header only", async () => {
+    const alice = await loginAs("alice");
+    const forged = await fetch(`${server.url}/auth/logout`, {
+      method: "POST",
+      headers: { cookie: alice.cookie },
+    });
+    expect(forged.status).toBe(403);
+    expect((await alice.request("/api/me")).status).toBe(200);
+
+    expect((await alice.request("/auth/logout", "POST")).status).toBe(204);
+    expect((await fetch(`${server.url}/auth/logout`)).status).toBe(404);
+  });
 });
 
 describe("MCP endpoint", () => {
@@ -299,6 +321,24 @@ describe("password login", () => {
     for (let i = 0; i < 10; i++) await attempt(local, { ...credentials, password: "wrong" });
     expect((await attempt(local, credentials)).status).toBe(429);
     await local.app.close();
+  });
+
+  it("tells clients apart by X-Forwarded-For only when the proxy is trusted", async () => {
+    const forwarded = (ip: string) => ({ "x-forwarded-for": ip });
+    const local = await startApp("", { env });
+    for (let i = 0; i < 10; i++) {
+      await attempt(local, { ...credentials, password: "wrong" }, forwarded(`10.0.0.${i}`));
+    }
+    expect((await attempt(local, credentials, forwarded("10.0.0.99"))).status).toBe(429);
+    await local.app.close();
+
+    const proxied = await startApp("", { env: { ...env, TRUST_PROXY: "true" } });
+    for (let i = 0; i < 10; i++) {
+      await attempt(proxied, { ...credentials, password: "wrong" }, forwarded("10.0.0.1"));
+    }
+    expect((await attempt(proxied, credentials, forwarded("10.0.0.1"))).status).toBe(429);
+    expect((await attempt(proxied, credentials, forwarded("10.0.0.2"))).status).toBe(204);
+    await proxied.app.close();
   });
 
   it("is off unless configured", async () => {

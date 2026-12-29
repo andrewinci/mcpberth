@@ -30,6 +30,23 @@ const schema = z
     ALLOWED_EMAIL_DOMAINS: list,
     DATA_DIR: z.string().default("/data"),
     PORT: z.coerce.number().int().min(1).max(65535).default(8080),
+    /**
+     * Whether X-Forwarded-* headers from the reverse proxy are believed. `true`, or a
+     * comma-separated list of proxy addresses or CIDR ranges.
+     */
+    TRUST_PROXY: z
+      .string()
+      .default("false")
+      .transform((value): boolean | string => {
+        const lower = value.trim().toLowerCase();
+        if (["true", "1", "yes"].includes(lower)) return true;
+        if (["false", "0", "no"].includes(lower)) return false;
+        return value
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean)
+          .join(",");
+      }),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),

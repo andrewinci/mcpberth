@@ -220,7 +220,8 @@ GET    /api/tokens
 POST   /api/tokens                   { name } → { token } (plaintext once)
 DELETE /api/tokens/:id
 GET    /api/admin/users              (admin)
-GET    /auth/login, /auth/callback, /auth/logout, /auth/methods
+GET    /auth/login, /auth/callback, /auth/methods
+POST   /auth/logout                 (X-Requested-With header)
 POST   /auth/password                { username, password }
 GET    /healthz  (no auth)   GET /readyz (no auth)
 ```
@@ -238,6 +239,7 @@ GET    /healthz  (no auth)   GET /readyz (no auth)
 | `ALLOWED_EMAILS`, `ALLOWED_EMAIL_DOMAINS` | no | login allowlists |
 | `DATA_DIR` | no | default `/data` |
 | `PORT` | no | default `8080` |
+| `TRUST_PROXY` | no | default `false`; `true` or proxy IPs/CIDRs behind a reverse proxy |
 | `LOG_LEVEL` | no | default `info` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google OAuth client, both or neither; required for Google connectors |
 | `OPENCODE_URLS` | no | OpenCode servers users may use; required for that connector |

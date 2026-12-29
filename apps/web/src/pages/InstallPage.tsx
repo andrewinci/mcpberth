@@ -1,17 +1,32 @@
 import type { ConfigField, FieldOptions, InstallDetail, TestResult } from "@mcpberth/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { Combobox } from "../components/Combobox";
 import { SignIn } from "../components/SignIn";
 import { Unavailable } from "../components/Unavailable";
-import { Button, buttonClass, Card, ErrorText, Input, StatusBadge, Title } from "../components/ui";
+import {
+  Button,
+  buttonClass,
+  Callout,
+  Card,
+  Checkbox,
+  ErrorText,
+  Input,
+  Loading,
+  StatusBadge,
+  Switch,
+  Title,
+} from "../components/ui";
 
-const oauthMessages: Record<string, string> = {
-  connected: "Account connected.",
-  denied: "Authorization was cancelled.",
-  failed: "Connecting failed. Try again, or ask your administrator to check the Google client.",
+const oauthMessages: Record<string, [string, "success" | "warning" | "danger"]> = {
+  connected: ["Account connected.", "success"],
+  denied: ["Authorization was cancelled.", "warning"],
+  failed: [
+    "Connecting failed. Try again, or ask your administrator to check the Google client.",
+    "danger",
+  ],
 };
 
 export function InstallPage() {
@@ -20,6 +35,7 @@ export function InstallPage() {
     queryKey: ["install", id],
     queryFn: () => api<InstallDetail>(`/api/installs/${id}`),
   });
+  if (query.isPending) return <Loading />;
   if (!query.data) return <ErrorText error={query.error} />;
   return <InstallView key={query.data.id} install={query.data} />;
 }
@@ -106,7 +122,7 @@ function InstallView({ install }: { install: InstallDetail }) {
   const renderCombobox = (field: ConfigField) => {
     const value = String(values[field.key]);
     return (
-      <div key={field.key}>
+      <div key={field.key} className="space-y-1">
         <Combobox
           label={field.label}
           value={value}
@@ -124,53 +140,73 @@ function InstallView({ install }: { install: InstallDetail }) {
     const stored = field.secret && install.secretsSet.includes(field.key);
     const set = (value: string | boolean) =>
       setValues((current) => ({ ...current, [field.key]: value }));
-    return (
-      <label key={field.key} className="block text-sm">
-        {field.label}
-        {field.required && " *"}
-        {field.type === "boolean" ? (
-          <input
-            type="checkbox"
-            className="ml-2"
+    if (field.type === "boolean") {
+      return (
+        <label key={field.key} className="flex items-start gap-3 py-1 text-sm">
+          <Checkbox
+            className="mt-0.5"
             checked={values[field.key] === true}
             onChange={(e) => set(e.target.checked)}
           />
-        ) : (
-          <Input
-            type={field.secret ? "password" : field.type === "number" ? "number" : "text"}
-            autoComplete={field.secret ? "new-password" : "off"}
-            required={field.required && !stored}
-            placeholder={stored ? "Saved — leave blank to keep" : ""}
-            value={String(values[field.key])}
-            onChange={(e) => set(e.target.value)}
-          />
+          <span>
+            {field.label}
+            {field.description && (
+              <span className="block text-xs text-neutral-500">{field.description}</span>
+            )}
+          </span>
+        </label>
+      );
+    }
+    return (
+      <label key={field.key} className="block space-y-1 text-sm">
+        <span>
+          {field.label}
+          {field.required && <span className="text-neutral-400"> *</span>}
+        </span>
+        <Input
+          type={field.secret ? "password" : field.type === "number" ? "number" : "text"}
+          autoComplete={field.secret ? "new-password" : "off"}
+          required={field.required && !stored}
+          placeholder={stored ? "Saved — leave blank to keep" : ""}
+          value={String(values[field.key])}
+          onChange={(e) => set(e.target.value)}
+        />
+        {field.description && (
+          <span className="block text-xs text-neutral-500">{field.description}</span>
         )}
-        {field.description && <span className="text-xs text-neutral-500">{field.description}</span>}
       </label>
     );
   };
 
-  const oauth = params.get("oauth");
+  const oauth = oauthMessages[params.get("oauth") ?? ""];
 
   return (
     <>
-      <div className="flex items-center gap-3">
-        <Title>
-          {connector.icon} {install.displayName}
-        </Title>
-        <StatusBadge status={install.status} />
+      <div className="space-y-2">
+        <Link to="/connectors" className="text-sm text-neutral-500 hover:underline">
+          ← Connectors
+        </Link>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Title>
+            <span aria-hidden>{connector.icon}</span> {install.displayName}
+          </Title>
+          <StatusBadge status={install.status} />
+        </div>
       </div>
-      {oauth && <p className="text-sm font-medium">{oauthMessages[oauth]}</p>}
+      {oauth && <Callout variant={oauth[1]}>{oauth[0]}</Callout>}
 
       {connector.unavailable && <Unavailable connector={connector} />}
 
       {hasAccount && !connector.unavailable && (
-        <Card>
-          <h2 className="mb-2 font-medium">1. Connect your account</h2>
+        <Card title="1. Connect your account">
           {install.connected ? (
-            <div className="flex flex-wrap items-center gap-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <span>Your account is connected.</span>
-              <Button variant="outline" onClick={() => disconnect.mutate()}>
+              <Button
+                variant="outline"
+                disabled={disconnect.isPending}
+                onClick={() => disconnect.mutate()}
+              >
                 Disconnect
               </Button>
             </div>
@@ -182,7 +218,7 @@ function InstallView({ install }: { install: InstallDetail }) {
               }
             />
           ) : (
-            <a href={`${path}/oauth/start`} className={buttonClass()}>
+            <a href={`${path}/oauth/start`} className={buttonClass("primary", "w-full sm:w-auto")}>
               Connect
             </a>
           )}
@@ -190,71 +226,49 @@ function InstallView({ install }: { install: InstallDetail }) {
         </Card>
       )}
 
-      <Card>
-        <h2 className="mb-3 font-medium">{hasAccount ? "2. Settings" : "Settings"}</h2>
-        {!configurable && (
-          <p className="mb-3 text-sm text-neutral-500">
-            Connect your account to choose its settings.
-          </p>
-        )}
-        <form onSubmit={save} className="space-y-3">
-          <label className="block text-sm">
-            Name
+      <Card
+        title={hasAccount ? "2. Settings" : "Settings"}
+        description={!configurable && "Connect your account to choose its settings."}
+      >
+        <form onSubmit={save} className="space-y-4">
+          <label className="block space-y-1 text-sm">
+            <span>Name</span>
             <Input required value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           {configurable && connector.fields.map(renderField)}
           <ErrorText error={update.error} />
-          <Button type="submit" disabled={update.isPending}>
+          <Button type="submit" className="w-full sm:w-auto" disabled={update.isPending}>
             Save
           </Button>
         </form>
       </Card>
 
-      <Card>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            disabled={test.isPending || Boolean(connector.unavailable)}
-            onClick={() => test.mutate()}
-          >
-            Test
-          </Button>
-          <label className="ml-auto flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={install.enabled}
-              onChange={(e) => update.mutate({ enabled: e.target.checked })}
-            />
+      <Card
+        title="Tools"
+        description={
+          <>
+            Clients only see the tools switched on here. This applies to {install.displayName} only.
+            {!install.enabled && " The whole connector is currently disabled."}
+          </>
+        }
+        actions={
+          <label className="flex items-center gap-2 text-sm">
             Enabled
+            <Switch
+              label="Connector enabled"
+              checked={install.enabled}
+              disabled={update.isPending}
+              onChange={(enabled) => update.mutate({ enabled })}
+            />
           </label>
-          <Button
-            variant="danger"
-            onClick={() => confirm(`Delete ${install.displayName}?`) && remove.mutate()}
-          >
-            Delete
-          </Button>
-        </div>
-        {test.data && (
-          <p className={`mt-2 text-sm ${test.data.ok ? "text-green-600" : "text-red-600"}`}>
-            {test.data.message}
-          </p>
-        )}
-        <ErrorText error={test.error ?? remove.error} />
-      </Card>
-
-      <Card>
-        <h2 className="font-medium">Tools</h2>
-        <p className="mb-2 text-sm text-neutral-500">
-          Clients only see the tools ticked here. This applies to {install.displayName} only.
-          {!install.enabled && " The whole connector is currently disabled."}
-        </p>
+        }
+      >
         <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
           {install.tools.map((tool) => (
             <li key={tool.name}>
-              <label className="flex items-start gap-3 py-2">
-                <input
-                  type="checkbox"
-                  className="mt-1"
+              <label className="flex items-start gap-3 py-3">
+                <Checkbox
+                  className="mt-0.5"
                   checked={tool.enabled}
                   disabled={update.isPending}
                   onChange={(e) =>
@@ -265,14 +279,53 @@ function InstallView({ install }: { install: InstallDetail }) {
                     })
                   }
                 />
-                <span>
+                <span className="min-w-0">
                   <code>{tool.name}</code>
-                  <span className="block text-neutral-500">{tool.description}</span>
+                  <span className="mt-0.5 block text-neutral-500">{tool.description}</span>
                 </span>
               </label>
             </li>
           ))}
         </ul>
+      </Card>
+
+      <Card
+        title="Connection"
+        actions={
+          <Button
+            variant="outline"
+            disabled={test.isPending || Boolean(connector.unavailable)}
+            onClick={() => test.mutate()}
+          >
+            {test.isPending ? "Testing…" : "Test"}
+          </Button>
+        }
+      >
+        {test.data && (
+          <Callout variant={test.data.ok ? "success" : "danger"}>{test.data.message}</Callout>
+        )}
+        <ErrorText error={test.error} />
+        {!test.data && !test.error && (
+          <p className="text-sm text-neutral-500">
+            Check that the connector can reach its service.
+          </p>
+        )}
+      </Card>
+
+      <Card
+        title="Delete this install"
+        description="Removes its settings, stored secrets and tools. Call history is kept."
+        actions={
+          <Button
+            variant="danger"
+            disabled={remove.isPending}
+            onClick={() => confirm(`Delete ${install.displayName}?`) && remove.mutate()}
+          >
+            Delete
+          </Button>
+        }
+      >
+        <ErrorText error={remove.error} />
       </Card>
     </>
   );

@@ -38,8 +38,10 @@ export function Combobox({
   };
 
   return (
-    <div className="relative text-sm">
-      <label htmlFor={id}>{label}</label>
+    <div className="relative space-y-1 text-sm">
+      <label htmlFor={id} className="block">
+        {label}
+      </label>
       <Input
         id={id}
         role="combobox"
@@ -84,7 +86,7 @@ export function Combobox({
               id={`${id}-${index}`}
               role="option"
               aria-selected={option.value === value}
-              className={`cursor-pointer px-3 py-1.5 ${index === active ? "bg-neutral-100 dark:bg-neutral-800" : ""} ${option.value === value ? "font-semibold" : ""}`}
+              className={`cursor-pointer px-3 py-2 sm:py-1.5 ${index === active ? "bg-neutral-100 dark:bg-neutral-800" : ""} ${option.value === value ? "font-semibold" : ""}`}
               // Keeps the input focused, so that the list is still there for the click.
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActive(index)}

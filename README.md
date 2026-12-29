@@ -33,7 +33,7 @@ docker run -d --env-file .env -p 8080:8080 -v mcpberth-data:/data \
 - For OIDC, register `${BASE_URL}/auth/callback` as the redirect URI in your provider.
 - Keep `MCPBERTH_ENCRYPTION_KEY` safe: stored connector secrets cannot be read without it.
 - Run a single instance. Terminate TLS in a reverse proxy, with response buffering off for `/mcp`
-  and `/sse`.
+  and `/sse`, and set `TRUST_PROXY` so that login rate limits and logs see real client addresses.
 - Behind an identity-aware proxy, exempt `/mcp`, `/sse` and `/messages`; the token is the auth there.
 - With no `ALLOWED_EMAILS` or `ALLOWED_EMAIL_DOMAINS`, anyone your provider accepts can sign in.
 
@@ -48,6 +48,7 @@ docker run -d --env-file .env -p 8080:8080 -v mcpberth-data:/data \
 | `ALLOWED_EMAIL_DOMAINS`                               |         | Comma-separated                |
 | `DATA_DIR`                                            | `/data` | SQLite database location       |
 | `PORT`                                                | `8080`  |                                |
+| `TRUST_PROXY`                                         | `false` | `true`, or proxy IPs/CIDRs     |
 | `LOG_LEVEL`                                           | `info`  |                                |
 | `RATE_LIMIT_PER_MINUTE`                               | `120`   | MCP requests per token         |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`            |         | Required for Google connectors |

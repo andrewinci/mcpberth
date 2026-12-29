@@ -174,8 +174,12 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
     return reply.redirect("/");
   });
 
-  app.get("/auth/logout", async (request, reply) => {
+  // POST with the custom header, so that a link on another site cannot sign the user out.
+  app.post("/auth/logout", async (request, reply) => {
+    if (request.headers["x-requested-with"] !== "mcpberth") {
+      return reply.code(403).send({ error: "Missing X-Requested-With header" });
+    }
     request.session.delete();
-    return reply.redirect("/");
+    return reply.code(204).send();
   });
 }

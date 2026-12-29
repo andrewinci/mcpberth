@@ -1,9 +1,9 @@
 import type { CatalogEntry } from "@mcpberth/shared";
-import { CopyBlock } from "./ui";
+import { Callout, CopyBlock } from "./ui";
 
 export function Unavailable({ connector }: { connector: CatalogEntry }) {
   return (
-    <div className="space-y-2 rounded-md bg-amber-100 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+    <Callout variant="warning">
       <p>{connector.unavailable}</p>
       {connector.oauthRedirectUri && (
         <>
@@ -16,6 +16,6 @@ export function Unavailable({ connector }: { connector: CatalogEntry }) {
           Setup guide
         </a>
       )}
-    </div>
+    </Callout>
   );
 }

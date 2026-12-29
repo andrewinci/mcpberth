@@ -32,19 +32,21 @@ export function SignIn({ path, onConnected }: { path: string; onConnected: () =>
         submit.mutate();
       }}
     >
-      <label className="block text-sm">
-        {label}
+      <label className="block space-y-1 text-sm">
+        <span>{label}</span>
         <Input
           required
           type={type}
-          autoComplete="off"
+          autoFocus
+          autoComplete={field === "code" ? "one-time-code" : "off"}
+          inputMode={field === "code" ? "numeric" : undefined}
           placeholder={field === "phone" ? "+441234567890" : ""}
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
       </label>
       <ErrorText error={submit.error} />
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={submit.isPending}>
           {action}
         </Button>
