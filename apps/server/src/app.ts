@@ -39,12 +39,10 @@ export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch
   const ctx: AppContext = {
     env,
     db,
-    installs: new Installs(
-      db,
-      new SecretBox(env.MCPBERTH_ENCRYPTION_KEY),
-      options.fetch ?? fetch,
-      oauthClients(env),
-    ),
+    installs: new Installs(db, new SecretBox(env.MCPBERTH_ENCRYPTION_KEY), options.fetch ?? fetch, {
+      oauthClients: oauthClients(env),
+      allowedServers: env.OPENCODE_URLS,
+    }),
     tokens: new Tokens(db),
     oauth: new OAuthServer(db, env.OAUTH_REDIRECT_HOSTS),
     sessions,

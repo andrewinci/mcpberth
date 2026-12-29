@@ -141,6 +141,13 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
   access-token refresh; on `invalid_grant` the install is marked `disconnected` and tools return a clear
   error telling the user to reconnect in the UI.
 
+### 6.2 Other connectors
+- **Gmail** (`gmail.modify`), **Google Drive** (`drive.readonly`, `drive.file`) and **Google Tasks**
+  (`tasks`) share the Google client and OAuth flow. Connecting fails if a permission is unticked.
+- **OpenCode**: sessions on an OpenCode V2 server over its HTTP API (basic auth). Only addresses in
+  `OPENCODE_URLS` are reachable and redirects are refused; unavailable without any.
+- Tools may start switched off (`send_message`, `reply_permission`).
+
 ## 7. MCP endpoint behaviour
 
 - Auth: `Authorization: Bearer mb_…`. Invalid/revoked → `401` with `WWW-Authenticate: Bearer`.
@@ -237,6 +244,7 @@ GET    /healthz  (no auth)   GET /readyz (no auth)
 | `LOG_LEVEL` | no | default `info` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google OAuth client, both or neither; required for Google connectors |
 | `OAUTH_REDIRECT_HOSTS` | no | extra OAuth redirect hosts, comma-separated |
+| `OPENCODE_URLS` | no | OpenCode servers users may use; required for that connector |
 | `METRICS_TOKEN` | no | ≥16 chars; enables `/metrics` |
 
 Startup fails fast with a readable message if required vars are missing or malformed.

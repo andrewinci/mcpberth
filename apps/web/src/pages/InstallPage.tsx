@@ -65,7 +65,8 @@ function InstallView({ install }: { install: InstallDetail }) {
   const options = useQuery({
     queryKey: ["install-options", install.id],
     queryFn: () => api<FieldOptions>(`${path}/options`),
-    enabled: install.connected && connector.fields.some((f) => f.dynamicOptions),
+    enabled:
+      configurable && !connector.unavailable && connector.fields.some((f) => f.dynamicOptions),
   });
   const test = useMutation({
     mutationFn: () => api<TestResult>(`${path}/test`, "POST"),

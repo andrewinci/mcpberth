@@ -2,8 +2,8 @@
 
 Self-hosted multi-user MCP proxy: one URL + token per user, many connectors.
 
-Sign in with a password or your OIDC provider, install connectors from the catalog (currently
-[Google Calendar](docs/google-calendar.md)), create a token, and paste the endpoint into your LLM
+Sign in with a password or your OIDC provider, install connectors from the catalog ([Google Calendar, Gmail,
+Drive and Tasks](docs/google.md), and [OpenCode](docs/opencode.md)), create a token, and paste the endpoint into your LLM
 client. See [docs/SPEC.md](docs/SPEC.md) for the design.
 
 ## Try it
@@ -51,6 +51,7 @@ docker run -d --env-file .env -p 8080:8080 -v mcpberth-data:/data \
 | `RATE_LIMIT_PER_MINUTE`                               | `120`   | MCP requests per token         |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`            |         | Required for Google connectors |
 | `OAUTH_REDIRECT_HOSTS`                                |         | Extra OAuth redirect hosts     |
+| `OPENCODE_URLS`                                       |         | OpenCode servers users may use |
 | `METRICS_TOKEN`                                       |         | Enables `/metrics`             |
 | `TOOL_TIMEOUT_MS`                                     | `30000` | Per tool call                  |
 

@@ -6,9 +6,17 @@ export interface OAuthClient {
   clientSecret: string;
 }
 
+/** What the operator's environment provides to connectors. */
+export interface ConnectorSettings {
+  oauthClients: Record<string, OAuthClient>;
+  allowedServers: string[];
+}
+
 export interface InstallContext {
   /** The operator's OAuth client for this connector's provider, if configured. */
   oauthClient?: OAuthClient;
+  /** Server addresses the operator allows connectors to call. */
+  allowedServers: string[];
   installId: string;
   /** Non-secret config values. */
   config: Record<string, string | number | boolean>;
@@ -20,6 +28,8 @@ export interface InstallContext {
 }
 
 export interface ToolDefinition {
+  /** Starts switched off on new installs. */
+  defaultDisabled?: boolean;
   name: string;
   description: string;
   input: z.ZodObject;
@@ -29,6 +39,7 @@ export interface ToolDefinition {
 export function defineTool<S extends z.ZodObject>(tool: {
   name: string;
   description: string;
+  defaultDisabled?: boolean;
   input: S;
   handler(input: z.output<S>): Promise<unknown>;
 }): ToolDefinition {
@@ -43,6 +54,8 @@ export interface Connector {
   description: string;
   icon: string;
   docsUrl?: string;
+  /** Talks to servers the operator lists, and is unavailable without any. */
+  usesAllowedServers?: boolean;
   /**
    * Fields with `.meta({ secret: true })` are encrypted and write-only. Fields with
    * `.meta({ dynamicOptions: true })` are picked from `options()`.

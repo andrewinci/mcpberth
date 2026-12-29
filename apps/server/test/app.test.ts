@@ -365,10 +365,19 @@ describe("Google client configuration", () => {
     const byId = Object.fromEntries(catalog.map((c: { id: string }) => [c.id, c]));
     expect(byId["google-calendar"].unavailable).toContain("GOOGLE_CLIENT_ID");
     expect(byId.echo.unavailable).toBeUndefined();
+    expect(byId.gmail.unavailable).toContain("GOOGLE_CLIENT_ID");
+    expect(byId.opencode.unavailable).toContain("OPENCODE_URLS");
     const refused = await user.request("/api/installs", "POST", install);
     expect(refused.status).toBe(400);
     expect(refused.body.error).toContain("GOOGLE_CLIENT_SECRET");
     await app.app.close();
+  });
+
+  it("starts risky tools switched off", async () => {
+    const user = await loginAs("gina");
+    const { body } = await user.request("/api/installs", "POST", { connectorId: "gmail" });
+    const off = body.tools.filter((tool: { enabled: boolean }) => !tool.enabled);
+    expect(off.map((tool: { name: string }) => tool.name)).toEqual(["send_message"]);
   });
 
   it("requires reconnecting after the client changes", async () => {

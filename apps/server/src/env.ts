@@ -37,6 +37,16 @@ const schema = z
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     OAUTH_REDIRECT_HOSTS: list,
+    OPENCODE_URLS: z
+      .string()
+      .default("")
+      .transform((value) =>
+        value
+          .split(",")
+          .map((url) => url.trim().replace(/\/+$/, ""))
+          .filter(Boolean),
+      )
+      .pipe(z.array(httpUrl)),
     METRICS_TOKEN: z.string().min(16).optional(),
     TOOL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   })

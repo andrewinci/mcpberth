@@ -1,11 +1,18 @@
 import type { CatalogEntry, ConfigField } from "@mcpberth/shared";
 import { z } from "zod";
 import { echo } from "./echo.js";
+import { gmail } from "./gmail.js";
 import { googleCalendar } from "./google-calendar.js";
-import type { Connector, OAuthClient } from "./types.js";
+import { googleDrive } from "./google-drive.js";
+import { googleTasks } from "./google-tasks.js";
+import { opencode } from "./opencode.js";
+import type { Connector, ConnectorSettings } from "./types.js";
 
 export const connectors: ReadonlyMap<string, Connector> = new Map(
-  [googleCalendar, echo].map((connector) => [connector.id, connector]),
+  [googleCalendar, gmail, googleDrive, googleTasks, opencode, echo].map((connector) => [
+    connector.id,
+    connector,
+  ]),
 );
 
 export function configFields(connector: Connector): ConfigField[] {
@@ -49,11 +56,18 @@ const providerEnv: Record<string, string[]> = {
 /** Why the connector cannot be used on this server, if it cannot. */
 export function unavailableReason(
   connector: Connector,
-  clients: Record<string, OAuthClient>,
+  settings: ConnectorSettings,
 ): string | undefined {
   const provider = connector.oauth?.provider;
-  if (!provider || clients[provider]) return undefined;
-  return `To enable this connector, set the ${providerEnv[provider]!.join(" and ")} environment variables and restart mcpberth.`;
+  const missing =
+    provider && !settings.oauthClients[provider]
+      ? providerEnv[provider]!
+      : connector.usesAllowedServers && settings.allowedServers.length === 0
+        ? ["OPENCODE_URLS"]
+        : undefined;
+  if (!missing) return undefined;
+  const noun = missing.length > 1 ? "variables" : "variable";
+  return `To enable this connector, set the ${missing.join(" and ")} environment ${noun} and restart mcpberth.`;
 }
 
 export function catalogEntry(

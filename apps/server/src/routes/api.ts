@@ -158,6 +158,10 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       disabledTools: [],
       createdAt: Date.now(),
     };
+    row.disabledTools = connector
+      .tools(installs.context(row, AbortSignal.timeout(5_000)))
+      .filter((tool) => tool.defaultDisabled)
+      .map((tool) => tool.name);
     db.insert(installsTable).values(row).run();
     sessions.toolsChanged(user.id);
     return reply.code(201).send(detail(user.id, row, connector));

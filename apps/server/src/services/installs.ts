@@ -1,7 +1,7 @@
 import type { InstallStatus } from "@mcpberth/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { configFields, connectors, unavailableReason } from "../connectors/registry.js";
-import type { Connector, InstallContext, OAuthClient } from "../connectors/types.js";
+import type { Connector, ConnectorSettings, InstallContext } from "../connectors/types.js";
 import type { SecretBox } from "../crypto.js";
 import type { Db } from "../db/index.js";
 import { installs, installSecrets } from "../db/schema.js";
@@ -21,11 +21,11 @@ export class Installs {
     private readonly db: Db,
     private readonly box: SecretBox,
     private readonly fetchImpl: typeof fetch,
-    private readonly sharedClients: Record<string, OAuthClient>,
+    private readonly settings: ConnectorSettings,
   ) {}
 
   unavailable(connector: Connector): string | undefined {
-    return unavailableReason(connector, this.sharedClients);
+    return unavailableReason(connector, this.settings);
   }
 
   list(userId: string): InstallRow[] {
@@ -108,7 +108,9 @@ export class Installs {
   context(row: InstallRow, signal: AbortSignal): InstallContext {
     return {
       installId: row.id,
-      oauthClient: this.sharedClients[connectors.get(row.connectorId)?.oauth?.provider ?? ""],
+      oauthClient:
+        this.settings.oauthClients[connectors.get(row.connectorId)?.oauth?.provider ?? ""],
+      allowedServers: this.settings.allowedServers,
       config: row.configJson,
       getSecret: (key) => this.getSecret(row.id, key),
       setSecret: (key, value) => this.setSecret(row.id, key, value),
