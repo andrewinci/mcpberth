@@ -53,7 +53,7 @@ export function Login() {
       )}
       {methods.data?.oidc && (
         <a
-          href={`/auth/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`}
+          href="/auth/login"
           className={buttonClass(methods.data.password ? "outline" : "primary")}
         >
           Sign in with SSO

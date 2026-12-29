@@ -7,7 +7,7 @@ export default defineConfig({
   build: { outDir: "../server/dist/public", emptyOutDir: true },
   server: {
     proxy: Object.fromEntries(
-      ["/api", "/auth", "/oauth", "/.well-known", "/mcp", "/sse", "/messages"].map((path) => [
+      ["/api", "/auth", "/oauth", "/mcp", "/sse", "/messages"].map((path) => [
         path,
         "http://localhost:8080",
       ]),

@@ -13,10 +13,8 @@ import { Sessions } from "./mcp/sessions.js";
 import { apiRoutes } from "./routes/api.js";
 import { authRoutes } from "./routes/auth.js";
 import { mcpRoutes } from "./routes/mcp.js";
-import { oauthServerRoutes } from "./routes/oauth-server.js";
 import { metricsRoutes } from "./routes/metrics.js";
 import { Installs } from "./services/installs.js";
-import { OAuthServer } from "./services/oauth-server.js";
 import { Monitoring } from "./services/monitoring.js";
 import { Tokens } from "./services/tokens.js";
 
@@ -44,7 +42,6 @@ export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch
       allowedServers: env.OPENCODE_URLS,
     }),
     tokens: new Tokens(db),
-    oauth: new OAuthServer(db, env.OAUTH_REDIRECT_HOSTS),
     sessions,
     monitoring: new Monitoring(db, () => sessions.size),
   };
@@ -70,12 +67,6 @@ export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch
       .send({ error: status >= 500 ? "Internal server error" : error.message });
   });
 
-  // The consent page must not be clickable from inside someone else's frame.
-  app.addHook("onSend", async (_request, reply) => {
-    reply.header("x-frame-options", "DENY");
-    reply.header("content-security-policy", "frame-ancestors 'none'");
-  });
-
   app.get("/healthz", async () => ({ status: "ok" }));
   app.get("/readyz", async () => {
     db.run(sql`select 1`);
@@ -85,14 +76,12 @@ export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch
   metricsRoutes(app, ctx);
   authRoutes(app, ctx);
   mcpRoutes(app, ctx);
-  await app.register(async (scope) => oauthServerRoutes(scope, ctx));
   await app.register(async (scope) => apiRoutes(scope, ctx));
 
   if (existsSync(publicDir)) {
     await app.register(fastifyStatic, { root: publicDir });
     app.setNotFoundHandler((request, reply) => {
-      const spaRoute =
-        request.method === "GET" && !/^\/(api|auth|oauth|\.well-known)\//.test(request.url);
+      const spaRoute = request.method === "GET" && !/^\/(api|auth|oauth)\//.test(request.url);
       return spaRoute ? reply.sendFile("index.html") : reply.code(404).send({ error: "Not found" });
     });
   }

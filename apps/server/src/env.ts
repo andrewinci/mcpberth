@@ -36,7 +36,6 @@ const schema = z
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
-    OAUTH_REDIRECT_HOSTS: list,
     OPENCODE_URLS: z
       .string()
       .default("")

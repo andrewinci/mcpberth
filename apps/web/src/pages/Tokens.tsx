@@ -60,12 +60,7 @@ export function Tokens({ me }: { me: Me }) {
           {tokens.data?.map((token) => (
             <li key={token.id} className="flex items-center justify-between gap-2 py-2">
               <div>
-                {token.name}{" "}
-                {token.app ? (
-                  <span className="text-xs text-neutral-500">connected app</span>
-                ) : (
-                  <code className="text-xs text-neutral-500">{token.prefix}…</code>
-                )}
+                {token.name} <code className="text-xs text-neutral-500">{token.prefix}…</code>
                 <p className="text-xs text-neutral-500">
                   Last used:{" "}
                   {token.lastUsedAt ? new Date(token.lastUsedAt).toLocaleString() : "never"}

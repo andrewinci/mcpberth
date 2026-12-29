@@ -166,14 +166,6 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
   and results are never stored.
 - Prometheus metrics carry connector, tool and outcome labels only, no user identifiers.
 
-### 7.2 OAuth for apps (Gemini)
-- mcpberth is an OAuth 2.1 authorization server for `/mcp`: protected resource and server metadata,
-  dynamic client registration, authorization code with PKCE S256, refresh and revocation.
-- Redirects are limited to Google's OAuth redirect hosts, localhost and `OAUTH_REDIRECT_HOSTS`.
-- A signed-in user approves on `/consent`. Each grant is a row in `tokens`, listed and revocable
-  there. Access tokens last 1 hour. Clients with a secret keep their refresh token; public clients
-  get a new one each time.
-
 ## 8. Authentication (web UI)
 
 - **Generic OIDC** (Authorization Code + PKCE, discovery via `OIDC_ISSUER`). Claims used: `sub`, `email`,
@@ -243,7 +235,6 @@ GET    /healthz  (no auth)   GET /readyz (no auth)
 | `PORT` | no | default `8080` |
 | `LOG_LEVEL` | no | default `info` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google OAuth client, both or neither; required for Google connectors |
-| `OAUTH_REDIRECT_HOSTS` | no | extra OAuth redirect hosts, comma-separated |
 | `OPENCODE_URLS` | no | OpenCode servers users may use; required for that connector |
 | `METRICS_TOKEN` | no | ≥16 chars; enables `/metrics` |
 
