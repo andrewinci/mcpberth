@@ -29,6 +29,10 @@ what the assistant can see and write to; other chats are still stored.
 - The recent history your phone sends when linking, and messages from then on.
 - Up to 200 messages per chat. Older ones are dropped.
 - Text and captions. Photos, voice notes and files appear as `[image]`, `[audio]` and so on.
+- `download_file` fetches one of them, up to 5 MB. Files are not kept on the server; the keys to
+  fetch them are stored, encrypted, with the message. Whether your assistant can read a given type,
+  such as a PDF or a voice note, depends on the client. Files received before downloads were
+  supported have no keys: send them again, or disconnect and link again.
 - View-once messages are not stored. Disappearing messages are hidden once they expire.
 
 History arrives gradually, so give it a few minutes after linking.

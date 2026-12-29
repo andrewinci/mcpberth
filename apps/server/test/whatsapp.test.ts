@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { whatsapp } from "../src/connectors/whatsapp.js";
-import type { InstallContext } from "../src/connectors/types.js";
+import type { FileResult, InstallContext } from "../src/connectors/types.js";
 import { installSecrets } from "../src/db/schema.js";
+import { fileContent } from "../src/mcp/aggregator.js";
 import { login, startApp, startOidc, type TestApp } from "./helpers.js";
 
 type Listener = (data: never) => void;
 
 const mock = vi.hoisted(() => ({
+  download: [] as Buffer[],
   socket: undefined as unknown as {
     emit(event: string, data: object): void;
     sent: unknown[];
@@ -16,6 +18,10 @@ const mock = vi.hoisted(() => ({
 
 vi.mock("baileys", async (original) => ({
   ...(await original<typeof import("baileys")>()),
+  downloadMediaMessage: async () =>
+    (async function* () {
+      yield* mock.download;
+    })(),
   makeWASocket: ({ auth }: { auth: { creds: object } }) => {
     const listeners = new Map<string, Listener[]>();
     const socket = {
@@ -161,6 +167,35 @@ describe("WhatsApp", () => {
     await vi.waitFor(async () =>
       expect(await run("read_messages", { chat: ann })).toMatchObject([{ text: "yes" }]),
     );
+
+    const documentMessage = {
+      fileName: "bill.pdf",
+      mimetype: "application/pdf",
+      fileLength: 4,
+      mediaKey: Buffer.alloc(32, 7),
+      directPath: "/v/file",
+    };
+    mock.socket.emit("messages.upsert", {
+      messages: [message("f1", ann, "", { message: { documentMessage } })],
+    });
+    await vi.waitFor(async () =>
+      expect(await run("read_messages", { chat: ann })).toContainEqual(
+        expect.objectContaining({
+          text: "[document] bill.pdf",
+          file: { name: "bill.pdf", mimeType: "application/pdf", size: 4 },
+        }),
+      ),
+    );
+    mock.download = [Buffer.from("%PDF")];
+    const file = (await run("download_file", { chat: ann, messageId: "f1" })) as FileResult;
+    expect(fileContent(file)[1]).toEqual({
+      type: "resource",
+      resource: { uri: "file:///bill.pdf", mimeType: "application/pdf", blob: "JVBERg==" },
+    });
+    // More arrives than the sender declared.
+    mock.download = [Buffer.alloc(3_000_000), Buffer.alloc(3_000_000)];
+    await expect(run("download_file", { chat: ann, messageId: "f1" })).rejects.toThrow("larger");
+    await expect(run("download_file", { chat: bob, messageId: "f1" })).rejects.toThrow("allowed");
 
     // Removed from the phone's linked devices.
     mock.socket.emit("connection.update", {

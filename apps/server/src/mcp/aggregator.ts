@@ -9,7 +9,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import type { ToolOutcome } from "@mcpberth/shared";
 import { z } from "zod";
-import { ConnectorError } from "../connectors/types.js";
+import { ConnectorError, FileResult } from "../connectors/types.js";
 import type { Installs } from "../services/installs.js";
 import type { Monitoring } from "../services/monitoring.js";
 import { version } from "../version.js";
@@ -33,6 +33,23 @@ function failure(outcome: ToolOutcome, message: string): Outcome {
     outcome,
     error: message,
   };
+}
+
+/** The content type that lets a client make the most of a file. */
+export function fileContent({ name, mimeType, data }: FileResult): CallToolResult["content"] {
+  const type = mimeType.split(";")[0]!.trim().toLowerCase();
+  const about = { type: "text" as const, text: `${name} (${type}, ${data.length} bytes)` };
+  if (/^image\/(png|jpeg|gif|webp)$/.test(type)) {
+    return [about, { type: "image", data: data.toString("base64"), mimeType: type }];
+  }
+  if (type.startsWith("audio/")) {
+    return [about, { type: "audio", data: data.toString("base64"), mimeType: type }];
+  }
+  const uri = `file:///${encodeURIComponent(name)}`;
+  const resource = /^text\/|^application\/(json|xml|x-yaml)$/.test(type)
+    ? { uri, mimeType: type, text: data.toString("utf8") }
+    : { uri, mimeType: type, blob: data.toString("base64") };
+  return [about, { type: "resource", resource }];
 }
 
 export function toolName(slug: string, tool: string): string {
@@ -63,6 +80,9 @@ function userTools(installs: Installs, userId: string, signal: AbortSignal) {
             return failure("invalid_input", `Invalid input:\n${z.prettifyError(parsed.error)}`);
           }
           const result = await tool.handler(parsed.data as never);
+          if (result instanceof FileResult) {
+            return { result: { content: fileContent(result) }, outcome: "success" };
+          }
           const text = typeof result === "string" ? result : JSON.stringify(result ?? null);
           return { result: { content: [{ type: "text", text }] }, outcome: "success" };
         },

@@ -114,5 +114,14 @@ export interface Connector {
   healthcheck?(ctx: InstallContext): Promise<void>;
 }
 
+/** A file a tool hands to the client, rather than a description of it. */
+export class FileResult {
+  constructor(
+    readonly name: string,
+    readonly mimeType: string,
+    readonly data: Buffer,
+  ) {}
+}
+
 /** An error whose message is safe and useful to show to the user. */
 export class ConnectorError extends Error {}
