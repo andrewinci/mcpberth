@@ -1,0 +1,249 @@
+# mcphub — Specification
+
+Status: **draft v0.1** — to be approved before implementation starts.
+
+## 1. Purpose
+
+mcphub is a self-hosted, multi-user **MCP proxy/aggregator**. Each user logs in via OIDC,
+installs connectors ("MCPs") from a built-in catalog with one click, configures them in a
+web UI, and receives a **single MCP endpoint URL + bearer token** to paste into any LLM client
+(Claude, Cursor, ChatGPT, etc.). All tools from all of that user's installed MCPs are exposed
+through that one endpoint.
+
+The first connector shipped is **Google Calendar**.
+
+## 2. Goals / non-goals
+
+**Goals (v1)**
+- Single Docker image, single process, SQLite on a volume. Zero external dependencies at runtime.
+- Generic OIDC login (tested against Cloudflare Access as IdP).
+- Catalog of built-in connectors; per-user install + configuration.
+- Per-user, multiple named revocable tokens.
+- MCP server exposed over **Streamable HTTP** (`/mcp`) and **legacy SSE** (`/sse` + `/messages`).
+- Google Calendar connector: list calendars, list/search events, create/update/delete events.
+- CI: lint, typecheck, test, build and push image to GHCR on every push to `main` and on tags.
+
+**Non-goals (v1)**
+- Proxying arbitrary third-party remote/stdio MCP servers configured by users (future: "custom MCP" connector type).
+- MCP resources/prompts (tools only in v1; the design does not preclude them).
+- Horizontal scaling / multi-instance (SQLite, in-process state).
+- Public self-registration flows beyond what the OIDC provider allows.
+
+## 3. Personas
+
+- **Operator**: deploys the container, sets env vars (OIDC, base URL, encryption key, admin emails).
+- **Admin** (user whose email is in `ADMIN_EMAILS`): everything a user can do, plus a read-only
+  overview of users/installs and a health/diagnostics page.
+- **User**: logs in, installs/configures connectors, manages tokens, uses the endpoint.
+
+## 4. Architecture
+
+```
+┌────────────┐  OIDC   ┌───────────────────────────────────────────────┐
+│  Browser   │◄───────►│  mcphub (Node 22, single process)             │
+│  (web UI)  │  /api   │                                               │
+└────────────┘         │  Fastify                                      │
+                       │   ├─ /api/*        REST for the UI (session)  │
+┌────────────┐         │   ├─ /mcp          Streamable HTTP (token)    │
+│ LLM client │ bearer  │   ├─ /sse,/messages legacy SSE (token)        │
+│ (Claude…)  │◄───────►│   ├─ /oauth/*      connector OAuth callbacks  │
+└────────────┘         │   └─ /*            static React SPA           │
+                       │                                               │
+                       │  Core                                         │
+                       │   ├─ Connector registry (built-in catalog)    │
+                       │   ├─ Aggregator: per-token tool namespace     │
+                       │   ├─ Secret store (AES-256-GCM, SQLite)       │
+                       │   └─ Drizzle ORM → SQLite (/data/mcphub.db)   │
+                       └───────────────────────────────────────────────┘
+```
+
+### 4.1 Tech stack
+- **Runtime**: Node 22 LTS, TypeScript, ESM. Package manager: **pnpm** workspaces.
+- **Server**: Fastify. MCP via `@modelcontextprotocol/sdk` (server, Streamable HTTP + SSE transports).
+- **DB**: SQLite via `better-sqlite3` + **Drizzle ORM** (migrations committed; Postgres later is cheap).
+- **Auth**: `openid-client` for OIDC (Authorization Code + PKCE). Encrypted cookie sessions.
+- **UI**: React + Vite + TypeScript, Tailwind + shadcn/ui, TanStack Query. Built into `dist/public`, served by Fastify.
+- **Validation**: Zod everywhere (env, API bodies, connector config schemas, tool inputs).
+- **Tests**: Vitest (unit + API integration using in-memory SQLite). Playwright is out of scope for v1.
+- **Lint/format**: ESLint + Prettier.
+
+### 4.2 Repo layout
+```
+mcphub/
+  apps/server/          Fastify app, MCP endpoints, connectors
+  apps/web/             React SPA
+  packages/shared/      Zod schemas + types shared by server & web
+  docs/SPEC.md          this file
+  docs/ADR/             short decision records when something notable is decided
+  .github/workflows/    ci.yml
+  Dockerfile            multi-stage, final image: node:22-alpine, non-root, /data volume
+  docker-compose.yml    local run example
+```
+
+## 5. Domain model
+
+| Entity | Fields (abridged) |
+|---|---|
+| `users` | id, oidc_subject (unique per issuer), email, name, is_admin (derived at login), created_at, last_login_at |
+| `installs` | id, user_id, connector_id (catalog key, e.g. `google-calendar`), display_name, enabled, config_json (non-secret), created_at |
+| `install_secrets` | install_id, key, ciphertext (AES-256-GCM w/ `MCPHUB_ENCRYPTION_KEY`) — e.g. client_secret, refresh_token |
+| `tokens` | id, user_id, name, token_hash (sha256), prefix (first 8 chars for display), last_used_at, created_at, revoked_at |
+| `oauth_states` | state, user_id, install_id, code_verifier, expires_at — short-lived, for connector OAuth flows |
+| `sessions` | handled by signed/encrypted cookie; no table in v1 |
+
+Tokens look like `mh_<32 random base62 chars>`. Only the hash is stored; the plaintext is shown once.
+
+## 6. Connector model
+
+A **connector** is a built-in TypeScript module registered in the catalog:
+
+```ts
+interface Connector {
+  id: string;                 // "google-calendar"
+  name: string; description: string; icon: string; docsUrl?: string;
+  configSchema: ZodObject;    // rendered as a form in the UI (secret fields marked)
+  oauth?: {                   // optional OAuth2 flow the user must complete after install
+    authorize(install, redirectUri): URL;
+    callback(install, code, redirectUri): Promise<SecretsToStore>;
+    status(install): Promise<"connected" | "disconnected" | "error">;
+  };
+  tools(ctx: InstallContext): ToolDefinition[];   // name, description, zod input, handler
+  healthcheck?(ctx): Promise<void>;
+}
+```
+
+Users may install the **same connector multiple times** (e.g. two Google accounts); each install gets a
+`display_name` and tools are namespaced by install slug: `gcal_work__list_events`. If a user has a
+single install of a connector, the slug defaults to the connector id (`google_calendar__list_events`).
+
+Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
+
+### 6.1 Google Calendar connector (v1)
+
+- **Config** (per user, per install): `client_id`, `client_secret` (secret), optional `default_calendar_id`
+  (default `primary`), optional `timezone` (default: from Google settings).
+- **OAuth**: user pastes their own Google Cloud OAuth client credentials, clicks **Connect**, completes
+  Google consent (`https://www.googleapis.com/auth/calendar` scope, `access_type=offline`,
+  `prompt=consent`). Refresh token stored encrypted. Redirect URI shown in the UI so the user can
+  register it in their Google Cloud project: `${BASE_URL}/oauth/callback/google-calendar`.
+- **Tools**:
+  - `list_calendars()`
+  - `list_events({ calendarId?, timeMin?, timeMax?, query?, maxResults? })` — defaults to the next 7 days
+  - `get_event({ calendarId?, eventId })`
+  - `create_event({ calendarId?, summary, start, end, description?, location?, attendees?, allDay? })`
+  - `update_event({ calendarId?, eventId, ...partial fields })`
+  - `delete_event({ calendarId?, eventId })`
+  - `find_free_time({ calendarIds?, timeMin, timeMax, durationMinutes })` — wraps freebusy
+- Implemented with plain `fetch` against the REST API (no heavy `googleapis` dependency). Automatic
+  access-token refresh; on `invalid_grant` the install is marked `disconnected` and tools return a clear
+  error telling the user to reconnect in the UI.
+
+## 7. MCP endpoint behaviour
+
+- Auth: `Authorization: Bearer mh_…`. Invalid/revoked → `401` with `WWW-Authenticate: Bearer`.
+  `last_used_at` is updated (throttled to once/minute).
+- Each token resolves to a user; the **tool list is the union of tools of all the user's enabled installs**,
+  built fresh per session (`tools/list_changed` notification is sent to live sessions when installs change).
+- Streamable HTTP at `POST/GET/DELETE /mcp` (stateful sessions with `Mcp-Session-Id`; JSON or SSE
+  responses per spec). Legacy SSE at `GET /sse` + `POST /messages?sessionId=`.
+- Tool errors from connectors are returned as MCP tool results with `isError: true` and a human message;
+  never raw stack traces.
+- Per-token rate limit (default 120 req/min) and a per-call timeout (default 30 s).
+- Server info: `name: "mcphub"`, version from package.json.
+
+## 8. Authentication (web UI)
+
+- **Generic OIDC** (Authorization Code + PKCE, discovery via `OIDC_ISSUER`). Claims used: `sub`, `email`,
+  `name`. Email is required; login is refused without it.
+- **Cloudflare Access**: the primary tested provider. Operators create a "SaaS app → OIDC" in Zero Trust
+  and set issuer/client id/secret. Additionally, when `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` are set,
+  mcphub validates the `Cf-Access-Jwt-Assertion` header and logs the user in **transparently** (no OIDC
+  redirect) — useful when the whole app sits behind a Cloudflare Access policy.
+  Note: `/mcp`, `/sse`, `/messages` must be **bypassed** in the Access policy (or use a service token)
+  since LLM clients can't do an interactive login; the token is the auth there.
+- Session: encrypted cookie (`@fastify/secure-session`), 7-day sliding expiry, `SameSite=Lax`, `Secure`
+  when `BASE_URL` is https.
+- Optional `ALLOWED_EMAIL_DOMAINS` / `ALLOWED_EMAILS` allowlists; `ADMIN_EMAILS` grants admin.
+
+## 9. Web UI (pages)
+
+1. **Login** — single "Sign in" button (or auto-login via Cloudflare header).
+2. **Dashboard** — your endpoint URL, quick "copy config snippet" for Claude Desktop / Cursor / generic
+   JSON, list of installs with status badges.
+3. **Catalog** — cards for each connector; **Install** button → creates install and opens its config page.
+4. **Install detail** — config form (generated from `configSchema`), Connect/Disconnect (OAuth), enable
+   toggle, rename, "Test" button (runs `healthcheck`), list of tools exposed, delete.
+5. **Tokens** — create (name) → shows token once; list with prefix/last used; revoke.
+6. **Admin** (admins only) — users list, install counts, version/health.
+
+## 10. HTTP API (session-cookie authenticated unless noted)
+
+```
+GET    /api/me
+GET    /api/catalog
+GET    /api/installs
+POST   /api/installs                 { connectorId, displayName? }
+GET    /api/installs/:id
+PATCH  /api/installs/:id             { displayName?, enabled?, config? }   (secrets write-only)
+POST   /api/installs/:id/test
+DELETE /api/installs/:id
+GET    /api/installs/:id/oauth/start  → 302 to provider
+GET    /oauth/callback/:connectorId   → provider redirects here → 302 back to install page
+GET    /api/tokens
+POST   /api/tokens                   { name } → { token } (plaintext once)
+DELETE /api/tokens/:id
+GET    /api/admin/users              (admin)
+GET    /auth/login, /auth/callback, /auth/logout
+GET    /healthz  (no auth)   GET /readyz (no auth)
+```
+
+## 11. Configuration (env vars)
+
+| Var | Required | Notes |
+|---|---|---|
+| `BASE_URL` | yes | Public URL, e.g. `https://mcp.example.com` |
+| `MCPHUB_ENCRYPTION_KEY` | yes | 32-byte base64; encrypts secrets at rest |
+| `SESSION_SECRET` | yes | ≥32 chars |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | yes* | *unless only Cloudflare header auth is used |
+| `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | no | enables Cloudflare Access header login |
+| `ADMIN_EMAILS` | no | comma-separated |
+| `ALLOWED_EMAILS`, `ALLOWED_EMAIL_DOMAINS` | no | login allowlists |
+| `DATA_DIR` | no | default `/data` |
+| `PORT` | no | default `8080` |
+| `LOG_LEVEL` | no | default `info` |
+
+Startup fails fast with a readable message if required vars are missing or malformed.
+
+## 12. Security
+
+- Secrets encrypted at rest (AES-256-GCM, per-row random IV); never returned by the API after write.
+- Tokens hashed; constant-time compare; shown once.
+- CSRF: API mutations require `SameSite=Lax` cookie + custom header `X-Requested-With: mcphub`.
+- OAuth `state` + PKCE for both OIDC and connector flows; states expire in 10 min.
+- Non-root container, read-only filesystem except `/data`.
+- Dependency audit in CI (`pnpm audit --prod`, non-blocking warn in v1).
+
+## 13. Delivery
+
+- **Docker**: multi-stage build; final image `ghcr.io/andrewinci/mcphub:{latest,sha-<short>,vX.Y.Z}`;
+  `linux/amd64` + `linux/arm64`. `HEALTHCHECK` on `/healthz`.
+- **CI (GitHub Actions)**: on PR → lint, typecheck, test, docker build (no push). On push to `main` →
+  same + push `latest` and `sha-*`. On tag `v*` → push semver tags. Uses `GITHUB_TOKEN` with
+  `packages: write`.
+- **Releases**: `release-please` or manual tags (decide later; manual tags for v1).
+- `docker-compose.yml` for local runs; `.env.example` documented.
+
+## 14. Milestones
+
+1. **M0 – Skeleton**: monorepo, CI, Dockerfile, healthz, SPA hello page, image published to GHCR.
+2. **M1 – Auth & tokens**: OIDC + Cloudflare login, sessions, users table, tokens CRUD, dashboard.
+3. **M2 – MCP core**: `/mcp` + `/sse` with token auth, aggregator, a trivial built-in `echo` connector for tests.
+4. **M3 – Catalog & installs**: catalog page, install CRUD, schema-driven config forms, secret store.
+5. **M4 – Google Calendar**: OAuth connect flow, tools, healthcheck, docs on creating the Google OAuth client.
+6. **M5 – Polish**: admin page, rate limiting, README, release tagging.
+
+Each milestone ends with a passing CI run and a pushed image.
+
+## 15. Open questions
+
+- None blocking. Future: custom remote-MCP connector (proxy arbitrary URLs), per-token tool subsets ("profiles"), MCP resources/prompts, Postgres.
