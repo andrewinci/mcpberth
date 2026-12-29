@@ -33,6 +33,7 @@ export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
   const server = (userId: string) =>
     createMcpServer(userId, {
       installs: ctx.installs,
+      monitoring: ctx.monitoring,
       toolTimeoutMs: ctx.env.TOOL_TIMEOUT_MS,
       logError: (err, tool) => app.log.error({ err, tool }, "tool call failed"),
     });

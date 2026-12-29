@@ -107,3 +107,27 @@ export interface AuthMethods {
   oidc: boolean;
   password: boolean;
 }
+
+export type ToolOutcome = "success" | "invalid_input" | "error" | "timeout" | "internal_error";
+
+export interface ToolStats {
+  connectorId: string;
+  tool: string;
+  calls: number;
+  failures: number;
+  avgMs: number;
+  maxMs: number;
+}
+
+export interface ToolFailure {
+  name: string;
+  outcome: ToolOutcome;
+  error: string | null;
+  durationMs: number;
+  createdAt: number;
+}
+
+export interface Usage {
+  tools: ToolStats[];
+  recentFailures: ToolFailure[];
+}

@@ -13,7 +13,9 @@ import { Sessions } from "./mcp/sessions.js";
 import { apiRoutes } from "./routes/api.js";
 import { authRoutes } from "./routes/auth.js";
 import { mcpRoutes } from "./routes/mcp.js";
+import { metricsRoutes } from "./routes/metrics.js";
 import { Installs } from "./services/installs.js";
+import { Monitoring } from "./services/monitoring.js";
 import { Tokens } from "./services/tokens.js";
 
 const publicDir = join(dirname(fileURLToPath(import.meta.url)), "public");
@@ -31,12 +33,14 @@ export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch
     forceCloseConnections: true,
   });
 
+  const sessions = new Sessions();
   const ctx: AppContext = {
     env,
     db,
     installs: new Installs(db, new SecretBox(env.MCPBERTH_ENCRYPTION_KEY), options.fetch ?? fetch),
     tokens: new Tokens(db),
-    sessions: new Sessions(),
+    sessions,
+    monitoring: new Monitoring(db, () => sessions.size),
   };
 
   await app.register(secureSession, {
@@ -66,6 +70,7 @@ export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch
     return { status: "ok" };
   });
 
+  metricsRoutes(app, ctx);
   authRoutes(app, ctx);
   mcpRoutes(app, ctx);
   await app.register(async (scope) => apiRoutes(scope, ctx));

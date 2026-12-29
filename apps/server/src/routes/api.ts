@@ -18,6 +18,7 @@ import type { AppContext } from "../context.js";
 import { installs as installsTable, oauthStates, users } from "../db/schema.js";
 import { listToolSummaries } from "../mcp/aggregator.js";
 import type { InstallRow } from "../services/installs.js";
+import { RETENTION_DAYS } from "../services/monitoring.js";
 import { version } from "../version.js";
 import { currentUser } from "./auth.js";
 
@@ -296,6 +297,21 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       return back("failed");
     }
     return back("connected");
+  });
+
+  const period = z.object({
+    days: z.coerce.number().int().min(1).max(RETENTION_DAYS).default(7),
+  });
+
+  app.get("/api/usage", async (request) => {
+    const user = requireUser(request);
+    return ctx.monitoring.usage(parse(period, request.query).days, user.id);
+  });
+
+  // Totals only: error messages can contain a user's data.
+  app.get("/api/admin/usage", async (request) => {
+    requireAdmin(request);
+    return ctx.monitoring.stats(parse(period, request.query).days);
   });
 
   app.get("/api/tokens", async (request) => tokens.list(requireUser(request).id));

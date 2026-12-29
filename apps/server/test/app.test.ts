@@ -276,3 +276,50 @@ describe("password login", () => {
     expect((await attempt(server, credentials)).status).toBe(404);
   });
 });
+
+describe("monitoring", () => {
+  it("records calls per user and exposes them without arguments", async () => {
+    const app = await startApp(provider.oidc.issuer.url!, {
+      env: { METRICS_TOKEN: "m".repeat(16) },
+    });
+    Object.assign(provider.user, { sub: "alice", email: "alice@example.com", name: "Alice" });
+    const alice = await login(app);
+    Object.assign(provider.user, { sub: "bob", email: "bob@example.com", name: "Bob" });
+    const bob = await login(app);
+    await bob.request("/api/installs", "POST", { connectorId: "echo" });
+    const { body: token } = await bob.request("/api/tokens", "POST", { name: "t" });
+    const client = new Client({ name: "test", version: "1" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${app.url}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${token.token}` } },
+      }),
+    );
+    await client.callTool({ name: "echo__echo", arguments: { message: "private-words" } });
+    await client.callTool({ name: "echo__echo", arguments: {} });
+    await client.close();
+
+    const { body: usage } = await bob.request("/api/usage");
+    expect(usage.tools).toMatchObject([{ tool: "echo", calls: 2, failures: 1 }]);
+    expect(usage.recentFailures).toMatchObject([{ outcome: "invalid_input" }]);
+    expect(JSON.stringify(usage)).not.toContain("private-words");
+    expect((await alice.request("/api/usage")).body.tools).toEqual([]);
+    expect((await alice.request("/api/admin/usage")).body).toMatchObject([{ calls: 2 }]);
+    expect((await bob.request("/api/admin/usage")).status).toBe(403);
+    expect((await bob.request("/api/usage?days=365")).status).toBe(400);
+
+    expect((await fetch(`${app.url}/metrics`)).status).toBe(401);
+    const metrics = await fetch(`${app.url}/metrics`, {
+      headers: { authorization: `Bearer ${"m".repeat(16)}` },
+    });
+    const text = await metrics.text();
+    expect(text).toContain(
+      'mcpberth_tool_calls_total{connector="echo",tool="echo",outcome="success"} 1',
+    );
+    expect(text).not.toContain("bob@");
+    await app.app.close();
+  });
+
+  it("keeps metrics off without a token", async () => {
+    expect((await fetch(`${server.url}/metrics`)).status).toBe(404);
+  });
+});

@@ -49,9 +49,31 @@ docker run -d --env-file .env -p 8080:8080 -v mcpberth-data:/data \
 | `PORT`                                                | `8080`  |                              |
 | `LOG_LEVEL`                                           | `info`  |                              |
 | `RATE_LIMIT_PER_MINUTE`                               | `120`   | MCP requests per token       |
+| `METRICS_TOKEN`                                       |         | Enables `/metrics`           |
 | `TOOL_TIMEOUT_MS`                                     | `30000` | Per tool call                |
 
 Releases: push a `vX.Y.Z` tag to publish a versioned image.
+
+## Monitoring
+
+The **Usage** page shows each user their calls, failures and latency per tool, with recent error
+messages. Admins also see totals across users. Call history is kept for 30 days; arguments and
+results are never stored.
+
+For Prometheus, set `METRICS_TOKEN` (at least 16 characters) to enable `/metrics`:
+
+```yaml
+scrape_configs:
+  - job_name: mcpberth
+    authorization:
+      credentials: <METRICS_TOKEN>
+    static_configs:
+      - targets: ["mcpberth:8080"]
+```
+
+It exports `mcpberth_tool_calls_total{connector,tool,outcome}`,
+`mcpberth_tool_call_duration_seconds`, `mcpberth_mcp_sessions` and Node process metrics. If you
+expose mcpberth publicly, keep `/metrics` behind your access proxy.
 
 ## Expose it with Cloudflare Tunnel
 

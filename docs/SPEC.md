@@ -150,6 +150,11 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 - Per-token rate limit (default 120 req/min) and a per-call timeout (default 30 s).
 - Server info: `name: "mcpberth"`, version from package.json.
 
+### 7.1 Monitoring
+- Each tool call is recorded (user, tool, outcome, error message, duration) for 30 days. Arguments
+  and results are never stored.
+- Prometheus metrics carry connector, tool and outcome labels only, no user identifiers.
+
 ## 8. Authentication (web UI)
 
 - **Generic OIDC** (Authorization Code + PKCE, discovery via `OIDC_ISSUER`). Claims used: `sub`, `email`,
@@ -187,6 +192,9 @@ POST   /api/installs/:id/test
 DELETE /api/installs/:id
 GET    /api/installs/:id/oauth/start  → 302 to provider
 GET    /oauth/callback/:connectorId   → provider redirects here → 302 back to install page
+GET    /api/usage?days=             own tool call stats and recent failures
+GET    /api/admin/usage?days=       (admin) stats across users, no error text
+GET    /metrics                     Prometheus; bearer METRICS_TOKEN, 404 if unset
 GET    /api/tokens
 POST   /api/tokens                   { name } → { token } (plaintext once)
 DELETE /api/tokens/:id
@@ -210,6 +218,7 @@ GET    /healthz  (no auth)   GET /readyz (no auth)
 | `DATA_DIR` | no | default `/data` |
 | `PORT` | no | default `8080` |
 | `LOG_LEVEL` | no | default `info` |
+| `METRICS_TOKEN` | no | ≥16 chars; enables `/metrics` |
 
 Startup fails fast with a readable message if required vars are missing or malformed.
 

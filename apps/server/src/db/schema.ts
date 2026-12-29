@@ -1,3 +1,4 @@
+import type { ToolOutcome } from "@mcpberth/shared";
 import {
   index,
   integer,
@@ -80,3 +81,26 @@ export const oauthStates = sqliteTable("oauth_states", {
   codeVerifier: text("code_verifier").notNull(),
   expiresAt: integer("expires_at").notNull(),
 });
+
+// No foreign key to installs, so that history survives deleting one. Arguments and results are
+// deliberately not recorded.
+export const toolCalls = sqliteTable(
+  "tool_calls",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    connectorId: text("connector_id").notNull(),
+    tool: text("tool").notNull(),
+    name: text("name").notNull(),
+    outcome: text("outcome").$type<ToolOutcome>().notNull(),
+    error: text("error"),
+    durationMs: integer("duration_ms").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    index("tool_calls_user").on(t.userId, t.createdAt),
+    index("tool_calls_created").on(t.createdAt),
+  ],
+);

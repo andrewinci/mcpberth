@@ -7,23 +7,45 @@ import {
   McpError,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
+import type { ToolOutcome } from "@mcpberth/shared";
 import { z } from "zod";
 import { ConnectorError } from "../connectors/types.js";
 import type { Installs } from "../services/installs.js";
+import type { Monitoring } from "../services/monitoring.js";
 import { version } from "../version.js";
 
 export interface AggregatorOptions {
   installs: Installs;
+  monitoring: Monitoring;
   toolTimeoutMs: number;
   logError: (error: unknown, tool: string) => void;
 }
 
+interface Outcome {
+  result: CallToolResult;
+  outcome: ToolOutcome;
+  error?: string;
+}
+
+function failure(outcome: ToolOutcome, message: string): Outcome {
+  return {
+    result: { content: [{ type: "text", text: message }], isError: true },
+    outcome,
+    error: message,
+  };
+}
+
 function userTools(installs: Installs, userId: string, signal: AbortSignal) {
-  const tools = new Map<string, { meta: Tool; run: (args: unknown) => Promise<CallToolResult> }>();
+  const tools = new Map<
+    string,
+    { meta: Tool; connectorId: string; tool: string; run: (args: unknown) => Promise<Outcome> }
+  >();
   for (const { row, connector, slug } of installs.active(userId)) {
     for (const tool of connector.tools(installs.context(row, signal))) {
       const name = `${slug}__${tool.name}`.slice(0, 64);
       tools.set(name, {
+        connectorId: connector.id,
+        tool: tool.name,
         meta: {
           name,
           description: `[${row.displayName}] ${tool.description}`,
@@ -31,19 +53,17 @@ function userTools(installs: Installs, userId: string, signal: AbortSignal) {
         },
         run: async (args) => {
           const parsed = tool.input.safeParse(args ?? {});
-          if (!parsed.success) return failure(`Invalid input:\n${z.prettifyError(parsed.error)}`);
+          if (!parsed.success) {
+            return failure("invalid_input", `Invalid input:\n${z.prettifyError(parsed.error)}`);
+          }
           const result = await tool.handler(parsed.data as never);
           const text = typeof result === "string" ? result : JSON.stringify(result ?? null);
-          return { content: [{ type: "text", text }] };
+          return { result: { content: [{ type: "text", text }] }, outcome: "success" };
         },
       });
     }
   }
   return tools;
-}
-
-function failure(message: string): CallToolResult {
-  return { content: [{ type: "text", text: message }], isError: true };
 }
 
 export function listToolSummaries(installs: Installs, userId: string) {
@@ -67,22 +87,43 @@ export function createMcpServer(userId: string, options: AggregatorOptions): Ser
     const tool = userTools(options.installs, userId, controller.signal).get(params.name);
     if (!tool) throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${params.name}`);
 
+    const started = performance.now();
     let timer: NodeJS.Timeout | undefined;
-    const timeout = new Promise<CallToolResult>((resolve) => {
+    const timeout = new Promise<Outcome>((resolve) => {
       timer = setTimeout(() => {
         controller.abort();
-        resolve(failure(`Tool timed out after ${options.toolTimeoutMs / 1000}s`));
+        resolve(failure("timeout", `Tool timed out after ${options.toolTimeoutMs / 1000}s`));
       }, options.toolTimeoutMs);
     });
+    let done: Outcome;
     try {
-      return await Promise.race([tool.run(params.arguments), timeout]);
+      done = await Promise.race([tool.run(params.arguments), timeout]);
     } catch (error) {
-      if (error instanceof ConnectorError) return failure(error.message);
-      options.logError(error, params.name);
-      return failure("The tool failed unexpectedly. Check the mcpberth logs.");
+      if (error instanceof ConnectorError) {
+        done = failure("error", error.message);
+      } else {
+        options.logError(error, params.name);
+        done = failure("internal_error", "The tool failed unexpectedly. Check the mcpberth logs.");
+      }
     } finally {
       clearTimeout(timer);
     }
+
+    try {
+      options.monitoring.record({
+        userId,
+        connectorId: tool.connectorId,
+        tool: tool.tool,
+        name: params.name,
+        outcome: done.outcome,
+        error: done.error,
+        durationMs: Math.round(performance.now() - started),
+      });
+    } catch (error) {
+      // Monitoring must never fail a call that already happened.
+      options.logError(error, params.name);
+    }
+    return done.result;
   });
 
   return server;

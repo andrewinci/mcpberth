@@ -12,6 +12,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { InstallPage } from "./pages/InstallPage";
 import { Login } from "./pages/Login";
 import { Tokens } from "./pages/Tokens";
+import { Usage } from "./pages/Usage";
 
 function App() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me"), retry: false });
@@ -26,6 +27,7 @@ function App() {
     ["/", "Dashboard"],
     ["/catalog", "Catalog"],
     ["/tokens", "Tokens"],
+    ["/usage", "Usage"],
     ...(me.data.isAdmin ? [["/admin", "Admin"]] : []),
   ] as [string, string][];
 
@@ -46,6 +48,7 @@ function App() {
         <Route path="/catalog" element={<Catalog />} />
         <Route path="/installs/:id" element={<InstallPage />} />
         <Route path="/tokens" element={<Tokens me={me.data} />} />
+        <Route path="/usage" element={<Usage />} />
         {me.data.isAdmin && <Route path="/admin" element={<Admin />} />}
         <Route path="*" element={<p>Page not found.</p>} />
       </Routes>
