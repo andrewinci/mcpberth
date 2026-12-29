@@ -3,6 +3,7 @@ import { gmail, mimeMessage, readMessage } from "../src/connectors/gmail.js";
 import { searchQuery } from "../src/connectors/google-drive.js";
 import { opencode, transcript } from "../src/connectors/opencode.js";
 import { connectors } from "../src/connectors/registry.js";
+import { telegram } from "../src/connectors/telegram.js";
 import type { InstallContext } from "../src/connectors/types.js";
 
 function context(overrides: Partial<InstallContext> = {}) {
@@ -109,5 +110,36 @@ describe("OpenCode", () => {
       { role: "user", text: "do it" },
       { role: "assistant", text: "done", tools: ["shell (completed)"] },
     ]);
+  });
+});
+
+describe("Telegram", () => {
+  const chat = (id: number) => ({ id, type: "private" });
+  const reply = {
+    ok: true,
+    result: [
+      { message: { message_id: 1, date: 0, chat: chat(1), text: "mine" } },
+      { message: { message_id: 2, date: 0, chat: chat(2), text: "stranger" } },
+    ],
+  };
+  const setup = (fetch: typeof globalThis.fetch) =>
+    context({ config: { allowed_chats: "1" }, getSecret: () => "123:abc", fetch });
+
+  it("only reads and writes the allowed chats", async () => {
+    const { ctx } = setup(async () => Response.json(reply));
+    const messages = await run(telegram, ctx, "list_messages", {});
+    expect(messages).toMatchObject([{ chatId: "1", text: "mine" }]);
+    await expect(run(telegram, ctx, "send_message", { chatId: "2", text: "x" })).rejects.toThrow(
+      "allowed chats",
+    );
+  });
+
+  it("does not leak the token in errors", async () => {
+    const { ctx } = setup(async (input) => {
+      throw new Error(`failed to fetch ${String(input)}`);
+    });
+    await expect(run(telegram, ctx, "list_messages", {})).rejects.toThrow(
+      /^Could not reach Telegram$/,
+    );
   });
 });

@@ -6,10 +6,11 @@ import { googleCalendar } from "./google-calendar.js";
 import { googleDrive } from "./google-drive.js";
 import { googleTasks } from "./google-tasks.js";
 import { opencode } from "./opencode.js";
+import { telegram } from "./telegram.js";
 import type { Connector, ConnectorSettings } from "./types.js";
 
 export const connectors: ReadonlyMap<string, Connector> = new Map(
-  [googleCalendar, gmail, googleDrive, googleTasks, opencode, echo].map((connector) => [
+  [googleCalendar, gmail, googleDrive, googleTasks, opencode, telegram, echo].map((connector) => [
     connector.id,
     connector,
   ]),

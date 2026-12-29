@@ -146,6 +146,8 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
   (`tasks`) share the Google client and OAuth flow. Connecting fails if a permission is unticked.
 - **OpenCode**: sessions on an OpenCode V2 server over its HTTP API (basic auth). Only addresses in
   `OPENCODE_URLS` are reachable and redirects are refused; unavailable without any.
+- **Telegram**: a bot (token per user) reads recent messages sent to it and replies, optionally limited
+  to allowed chats.
 - Tools may start switched off (`send_message`, `reply_permission`).
 
 ## 7. MCP endpoint behaviour
