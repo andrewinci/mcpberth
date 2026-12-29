@@ -15,6 +15,13 @@
       "when": 1798535843638,
       "tag": "0001_tearful_vargas",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798543941656,
+      "tag": "0002_melodic_risque",
+      "breakpoints": true
     }
   ]
 }

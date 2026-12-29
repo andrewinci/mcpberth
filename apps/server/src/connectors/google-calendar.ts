@@ -246,11 +246,14 @@ export const googleCalendar: Connector = {
         nextPageToken?: string;
       } = await api(ctx, "/users/me/calendarList", { query: { pageToken } });
       for (const item of page.items ?? []) {
-        // The empty choice already stands for the primary calendar.
-        if (item.primary) continue;
         const name = item.summaryOverride ?? item.summary ?? item.id;
         const readOnly = item.accessRole === "reader" || item.accessRole === "freeBusyReader";
-        calendars.push({ value: item.id, label: readOnly ? `${name} (read-only)` : name });
+        if (item.primary) {
+          // The empty value means "primary", whichever account is connected.
+          calendars.unshift({ value: "", label: `${name} (primary)` });
+        } else {
+          calendars.push({ value: item.id, label: readOnly ? `${name} (read-only)` : name });
+        }
       }
       pageToken = page.nextPageToken;
     } while (pageToken);

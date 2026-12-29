@@ -16,7 +16,7 @@ import { catalogEntry, configFields, connectors, redirectUri } from "../connecto
 import { type Connector, ConnectorError } from "../connectors/types.js";
 import type { AppContext } from "../context.js";
 import { installs as installsTable, oauthStates, users } from "../db/schema.js";
-import { listToolSummaries } from "../mcp/aggregator.js";
+import { toolName } from "../mcp/aggregator.js";
 import type { InstallRow } from "../services/installs.js";
 import { RETENTION_DAYS } from "../services/monitoring.js";
 import { version } from "../version.js";
@@ -96,12 +96,14 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
 
   function detail(userId: string, row: InstallRow, connector: Connector): InstallDetail {
     const slug = installs.slugs(installs.list(userId)).get(row.id)!;
-    const prefix = `${slug}__`;
-    const tools = row.enabled
-      ? listToolSummaries(installs, userId)
-          .filter((tool) => tool.name.startsWith(prefix))
-          .map((tool) => ({ name: tool.name, description: tool.description ?? "" }))
-      : [];
+    const tools = connector
+      .tools(installs.context(row, AbortSignal.timeout(5_000)))
+      .map((tool) => ({
+        name: tool.name,
+        fullName: toolName(slug, tool.name),
+        description: tool.description,
+        enabled: !row.disabledTools.includes(tool.name),
+      }));
     return {
       ...present(row, connector, slug),
       connected: installs.isConnected(row, connector),
@@ -153,6 +155,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       displayName,
       enabled: true,
       configJson: {},
+      disabledTools: [],
       createdAt: Date.now(),
     };
     db.insert(installsTable).values(row).run();
@@ -206,11 +209,20 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       }
     }
 
+    if (body.disabledTools) {
+      const known = new Set(
+        connector.tools(installs.context(row, AbortSignal.timeout(5_000))).map((t) => t.name),
+      );
+      const unknown = body.disabledTools.find((name) => !known.has(name));
+      if (unknown) throw new HttpError(400, `Unknown tool: ${unknown}`);
+    }
+
     const updated: InstallRow = {
       ...row,
       displayName: body.displayName ?? row.displayName,
       enabled: body.enabled ?? row.enabled,
       configJson: config,
+      disabledTools: body.disabledTools ? [...new Set(body.disabledTools)] : row.disabledTools,
     };
     db.transaction(() => {
       db.update(installsTable).set(updated).where(eq(installsTable.id, row.id)).run();

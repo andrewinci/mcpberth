@@ -36,6 +36,8 @@ export const installs = sqliteTable(
     configJson: text("config_json", { mode: "json" })
       .$type<Record<string, string | number | boolean>>()
       .notNull(),
+    // Disabled rather than enabled tools are stored, so that new tools start out on.
+    disabledTools: text("disabled_tools", { mode: "json" }).$type<string[]>().notNull().default([]),
     createdAt: integer("created_at").notNull(),
   },
   (t) => [index("installs_user").on(t.userId)],

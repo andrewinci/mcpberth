@@ -35,6 +35,10 @@ function failure(outcome: ToolOutcome, message: string): Outcome {
   };
 }
 
+export function toolName(slug: string, tool: string): string {
+  return `${slug}__${tool}`.slice(0, 64);
+}
+
 function userTools(installs: Installs, userId: string, signal: AbortSignal) {
   const tools = new Map<
     string,
@@ -42,7 +46,9 @@ function userTools(installs: Installs, userId: string, signal: AbortSignal) {
   >();
   for (const { row, connector, slug } of installs.active(userId)) {
     for (const tool of connector.tools(installs.context(row, signal))) {
-      const name = `${slug}__${tool.name}`.slice(0, 64);
+      // Skipped here so that a disabled tool can be neither listed nor called.
+      if (row.disabledTools.includes(tool.name)) continue;
+      const name = toolName(slug, tool.name);
       tools.set(name, {
         connectorId: connector.id,
         tool: tool.name,

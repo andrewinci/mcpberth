@@ -6,9 +6,12 @@ unavailable. With them, users only click **Install**, then **Connect**.
 
 ## Connect an account
 
-1. Install **Google Calendar** from the catalog.
+1. Install **Google Calendar** from the **Connectors** page.
 2. Click **Connect** and approve access in Google.
 3. Optionally pick a default calendar; otherwise your primary one is used.
+
+You can switch individual tools off per install, for example to allow creating events on your
+personal calendar but not your work one.
 
 Time zones need no setup. The assistant can pass one with each request, and otherwise your Google
 Calendar time zone is used.

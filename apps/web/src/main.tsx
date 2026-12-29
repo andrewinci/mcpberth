@@ -7,7 +7,7 @@ import { api, ApiError } from "./api";
 import { ErrorText } from "./components/ui";
 import "./index.css";
 import { Admin } from "./pages/Admin";
-import { Catalog } from "./pages/Catalog";
+import { Connectors } from "./pages/Connectors";
 import { Dashboard } from "./pages/Dashboard";
 import { InstallPage } from "./pages/InstallPage";
 import { Login } from "./pages/Login";
@@ -24,7 +24,7 @@ function App() {
 
   const links = [
     ["/", "Dashboard"],
-    ["/catalog", "Catalog"],
+    ["/connectors", "Connectors"],
     ["/tokens", "Tokens"],
     ...(me.data.isAdmin ? [["/admin", "Admin"]] : []),
   ] as [string, string][];
@@ -43,7 +43,8 @@ function App() {
       </nav>
       <Routes>
         <Route path="/" element={<Dashboard me={me.data} />} />
-        <Route path="/catalog" element={<Catalog />} />
+        <Route path="/connectors" element={<Connectors />} />
+        <Route path="/catalog" element={<Navigate to="/connectors" replace />} />
         <Route path="/installs/:id" element={<InstallPage />} />
         <Route path="/tokens" element={<Tokens me={me.data} />} />
         <Route path="/usage" element={<Navigate to="/" replace />} />

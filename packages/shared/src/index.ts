@@ -8,6 +8,8 @@ export const createInstallSchema = z.object({
 export const updateInstallSchema = z.object({
   displayName: z.string().trim().min(1).max(60).optional(),
   enabled: z.boolean().optional(),
+  /** Names within the connector, without the install's prefix. */
+  disabledTools: z.array(z.string()).max(200).optional(),
   config: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
 });
 
@@ -67,12 +69,21 @@ export interface Install {
   createdAt: number;
 }
 
+export interface InstallTool {
+  /** Name within the connector. */
+  name: string;
+  /** Namespaced name that clients see. */
+  fullName: string;
+  description: string;
+  enabled: boolean;
+}
+
 export interface InstallDetail extends Install {
   /** An OAuth account is linked. Always false for connectors without OAuth. */
   connected: boolean;
   config: Record<string, string | number | boolean>;
   secretsSet: string[];
-  tools: { name: string; description: string }[];
+  tools: InstallTool[];
   connector: CatalogEntry;
 }
 

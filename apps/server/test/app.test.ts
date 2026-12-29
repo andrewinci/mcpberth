@@ -193,7 +193,10 @@ describe("Google Calendar", () => {
     expect((await user.request(`${path}/test`, "POST")).body.ok).toBe(true);
 
     expect((await user.request(`${path}/options`)).body).toEqual({
-      default_calendar_id: [{ value: "team", label: "Team (read-only)" }],
+      default_calendar_id: [
+        { value: "", label: "Me (primary)" },
+        { value: "team", label: "Team (read-only)" },
+      ],
     });
     expect((await user.request(path, "PATCH", { config })).body).toMatchObject({
       config,
@@ -387,5 +390,31 @@ describe("Google client configuration", () => {
     app.db.delete(installSecrets).where(eq(installSecrets.key, "oauth_client_id")).run();
     expect((await user.request(path)).body.status).toBe("disconnected");
     await app.app.close();
+  });
+});
+
+describe("per-tool switches", () => {
+  it("hides and refuses a tool on one install only", async () => {
+    const user = await loginAs("frank");
+    const add = () => user.request("/api/installs", "POST", { connectorId: "echo" });
+    const { body: work } = await add();
+    await add();
+    const path = `/api/installs/${work.id}`;
+    const bad = await user.request(path, "PATCH", { disabledTools: ["nope"] });
+    expect(bad.status).toBe(400);
+
+    const { body } = await user.request(path, "PATCH", { disabledTools: ["echo"] });
+    expect(body.tools).toMatchObject([{ name: "echo", enabled: false }]);
+
+    const { body: token } = await user.request("/api/tokens", "POST", { name: "t" });
+    const client = await connect(token.token);
+    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(["echo_2__echo"]);
+    await expect(
+      client.callTool({ name: "echo__echo", arguments: { message: "x" } }),
+    ).rejects.toThrow("Unknown tool");
+
+    await user.request(path, "PATCH", { disabledTools: [] });
+    expect((await client.listTools()).tools).toHaveLength(2);
+    await client.close();
   });
 });

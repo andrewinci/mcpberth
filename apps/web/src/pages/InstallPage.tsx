@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import { Combobox } from "../components/Combobox";
 import { Unavailable } from "../components/Unavailable";
 import { Button, buttonClass, Card, ErrorText, Input, StatusBadge, Title } from "../components/ui";
 
@@ -74,7 +75,7 @@ function InstallView({ install }: { install: InstallDetail }) {
     mutationFn: () => api(path, "DELETE"),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["installs"] });
-      navigate("/");
+      navigate("/connectors");
     },
   });
 
@@ -99,35 +100,24 @@ function InstallView({ install }: { install: InstallDetail }) {
     );
   }
 
-  const renderSelect = (field: ConfigField) => {
+  const renderCombobox = (field: ConfigField) => {
     const value = String(values[field.key]);
-    const choices = options.data?.[field.key] ?? [];
     return (
-      <label key={field.key} className="block text-sm">
-        {field.label}
-        <select
-          className="w-full rounded-md border border-neutral-300 bg-transparent px-3 py-1.5 text-sm dark:border-neutral-700 dark:bg-neutral-900"
+      <div key={field.key}>
+        <Combobox
+          label={field.label}
           value={value}
-          onChange={(e) => setValues((current) => ({ ...current, [field.key]: e.target.value }))}
-        >
-          <option value="">Primary (default)</option>
-          {choices.map((choice) => (
-            <option key={choice.value} value={choice.value}>
-              {choice.label}
-            </option>
-          ))}
-          {/* Keeps the saved choice while loading, or if it has since disappeared. */}
-          {value && !choices.some((c) => c.value === value) && (
-            <option value={value}>{value}</option>
-          )}
-        </select>
+          options={options.data?.[field.key] ?? []}
+          onChange={(next) => setValues((current) => ({ ...current, [field.key]: next }))}
+        />
+        {options.isFetching && <p className="text-xs text-neutral-500">Loading…</p>}
         <ErrorText error={options.error} />
-      </label>
+      </div>
     );
   };
 
   const renderField = (field: ConfigField) => {
-    if (field.dynamicOptions) return renderSelect(field);
+    if (field.dynamicOptions) return renderCombobox(field);
     const stored = field.secret && install.secretsSet.includes(field.key);
     const set = (value: string | boolean) =>
       setValues((current) => ({ ...current, [field.key]: value }));
@@ -243,14 +233,33 @@ function InstallView({ install }: { install: InstallDetail }) {
       </Card>
 
       <Card>
-        <h2 className="mb-2 font-medium">Tools</h2>
-        {install.tools.length === 0 && (
-          <p className="text-sm">No tools while disabled or unavailable.</p>
-        )}
-        <ul className="space-y-1 text-sm">
+        <h2 className="font-medium">Tools</h2>
+        <p className="mb-2 text-sm text-neutral-500">
+          Clients only see the tools ticked here. This applies to {install.displayName} only.
+          {!install.enabled && " The whole connector is currently disabled."}
+        </p>
+        <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
           {install.tools.map((tool) => (
             <li key={tool.name}>
-              <code>{tool.name}</code> <span className="text-neutral-500">{tool.description}</span>
+              <label className="flex items-start gap-3 py-2">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={tool.enabled}
+                  disabled={update.isPending}
+                  onChange={(e) =>
+                    update.mutate({
+                      disabledTools: install.tools
+                        .filter((t) => (t.name === tool.name ? !e.target.checked : !t.enabled))
+                        .map((t) => t.name),
+                    })
+                  }
+                />
+                <span>
+                  <code>{tool.name}</code>
+                  <span className="block text-neutral-500">{tool.description}</span>
+                </span>
+              </label>
             </li>
           ))}
         </ul>
