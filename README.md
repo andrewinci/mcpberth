@@ -3,7 +3,7 @@
 Self-hosted multi-user MCP proxy: one URL + token per user, many connectors.
 
 Sign in with a password or your OIDC provider, install connectors from the catalog ([Google Calendar, Gmail,
-Drive and Tasks](docs/google.md), [OpenCode](docs/opencode.md) and [Telegram](docs/telegram.md)),
+Drive and Tasks](docs/google.md), [OpenCode](docs/opencode.md), [Telegram](docs/telegram.md) and [WhatsApp](docs/whatsapp.md)),
 create a token, and paste the endpoint into your LLM
 client. See [docs/SPEC.md](docs/SPEC.md) for the design.
 

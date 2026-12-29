@@ -15,6 +15,7 @@
     "@fastify/static": "^11.0.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@mtcute/node": "^0.32.9",
+    "baileys": "7.3.1",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",

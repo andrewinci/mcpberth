@@ -1,4 +1,4 @@
-import type { SignInInput, SignInStep } from "@mcpberth/shared";
+import type { SignInInput, SignInResult } from "@mcpberth/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
@@ -13,16 +13,60 @@ const fields = {
 export function SignIn({ path, onConnected }: { path: string; onConnected: () => void }) {
   const [field, setField] = useState<keyof typeof fields>("phone");
   const [value, setValue] = useState("");
+  const [linkCode, setLinkCode] = useState<string>();
+  const [checked, setChecked] = useState(false);
   const submit = useMutation({
     mutationFn: () =>
-      api<{ step: SignInStep }>(`${path}/sign-in`, "POST", { [field]: value } as SignInInput),
-    onSuccess: ({ step }) => {
+      api<SignInResult>(
+        `${path}/sign-in`,
+        "POST",
+        (linkCode ? { confirm: true } : { [field]: value }) as SignInInput,
+      ),
+    onSuccess: (result) => {
       setValue("");
-      if (step === "connected") return onConnected();
-      setField(step === "code_required" ? "code" : "password");
+      if (result.step === "connected") return onConnected();
+      if (result.step === "link_required") {
+        setChecked(Boolean(linkCode));
+        return setLinkCode(result.linkCode);
+      }
+      setField(result.step === "code_required" ? "code" : "password");
     },
   });
   const { label, type, action } = fields[field];
+
+  const restart = () => {
+    setField("phone");
+    setLinkCode(undefined);
+    setChecked(false);
+    setValue("");
+    submit.reset();
+  };
+
+  if (linkCode) {
+    return (
+      <div className="space-y-3 text-sm">
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>On your phone, open WhatsApp → Settings → Linked devices → Link a device.</li>
+          <li>
+            Choose <strong>Link with phone number instead</strong> and enter this code:
+          </li>
+        </ol>
+        <p className="text-center font-mono text-2xl font-semibold tracking-widest">
+          {linkCode.slice(0, 4)}-{linkCode.slice(4)}
+        </p>
+        <ErrorText error={submit.error} />
+        {checked && !submit.isPending && <p role="status">Not linked yet.</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={submit.isPending} onClick={() => submit.mutate()}>
+            {submit.isPending ? "Checking…" : "I've entered the code"}
+          </Button>
+          <Button variant="outline" onClick={restart}>
+            Start again
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form
@@ -51,14 +95,7 @@ export function SignIn({ path, onConnected }: { path: string; onConnected: () =>
           {action}
         </Button>
         {field !== "phone" && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setField("phone");
-              setValue("");
-              submit.reset();
-            }}
-          >
+          <Button variant="outline" onClick={restart}>
             Start again
           </Button>
         )}

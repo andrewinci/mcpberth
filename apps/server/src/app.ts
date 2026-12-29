@@ -5,10 +5,11 @@ import secureSession from "@fastify/secure-session";
 import fastifyStatic from "@fastify/static";
 import { sql } from "drizzle-orm";
 import Fastify from "fastify";
+import { connectors } from "./connectors/registry.js";
 import type { AppContext } from "./context.js";
 import { SecretBox, sha256 } from "./crypto.js";
 import type { Db } from "./db/index.js";
-import { type Env, oauthClients, telegramApp } from "./env.js";
+import { type Env, isUserAllowed, oauthClients, telegramApp } from "./env.js";
 import { Sessions } from "./mcp/sessions.js";
 import { apiRoutes } from "./routes/api.js";
 import { authRoutes } from "./routes/auth.js";
@@ -112,7 +113,20 @@ export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch
     });
   }
 
-  app.addHook("preClose", async () => ctx.sessions.closeAll());
+  app.addHook("onReady", async () => {
+    for (const { row, connector, user } of ctx.installs.resumable()) {
+      if (!isUserAllowed(env, user)) continue;
+      try {
+        connector.signIn!.resume!(ctx.installs.context(row, AbortSignal.timeout(5_000)));
+      } catch (error) {
+        app.log.warn({ err: error, installId: row.id }, "could not reconnect");
+      }
+    }
+  });
+  app.addHook("preClose", async () => {
+    ctx.sessions.closeAll();
+    for (const connector of connectors.values()) connector.close?.();
+  });
 
   return app;
 }

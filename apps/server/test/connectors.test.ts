@@ -14,6 +14,7 @@ function context(overrides: Partial<InstallContext> = {}) {
     config: {},
     getSecret: (key) => secrets[key],
     setSecret: () => {},
+    listSecrets: () => Object.keys(secrets),
     signal: AbortSignal.timeout(5_000),
     fetch: async (input, init) => {
       calls.push({ url: String(input), init });

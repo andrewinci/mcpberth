@@ -9,11 +9,20 @@ import { opencode } from "./opencode.js";
 import { telegram } from "./telegram.js";
 import { telegramAccount } from "./telegram-account.js";
 import type { Connector, ConnectorSettings } from "./types.js";
+import { whatsapp } from "./whatsapp.js";
 
 export const connectors: ReadonlyMap<string, Connector> = new Map(
-  [googleCalendar, gmail, googleDrive, googleTasks, opencode, telegram, telegramAccount, echo].map(
-    (connector) => [connector.id, connector],
-  ),
+  [
+    googleCalendar,
+    gmail,
+    googleDrive,
+    googleTasks,
+    opencode,
+    telegram,
+    telegramAccount,
+    whatsapp,
+    echo,
+  ].map((connector) => [connector.id, connector]),
 );
 
 export function configFields(connector: Connector): ConfigField[] {
@@ -61,7 +70,7 @@ export function unavailableReason(
 ): string | undefined {
   const provider = connector.oauth?.provider;
   const missing =
-    connector.signIn && !settings.telegramApp
+    connector.usesTelegramApp && !settings.telegramApp
       ? ["TELEGRAM_API_ID", "TELEGRAM_API_HASH"]
       : provider && !settings.oauthClients[provider]
         ? providerEnv[provider]!

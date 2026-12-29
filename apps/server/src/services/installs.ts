@@ -4,7 +4,7 @@ import { configFields, connectors, unavailableReason } from "../connectors/regis
 import type { Connector, ConnectorSettings, InstallContext } from "../connectors/types.js";
 import type { SecretBox } from "../crypto.js";
 import type { Db } from "../db/index.js";
-import { installs, installSecrets } from "../db/schema.js";
+import { installs, installSecrets, users } from "../db/schema.js";
 
 export type InstallRow = typeof installs.$inferSelect;
 
@@ -114,6 +114,7 @@ export class Installs {
       config: row.configJson,
       getSecret: (key) => this.getSecret(row.id, key),
       setSecret: (key, value) => this.setSecret(row.id, key, value),
+      listSecrets: () => this.secretKeys(row.id),
       fetch: this.fetchImpl,
       signal,
     };
@@ -142,6 +143,20 @@ export class Installs {
     const account = connector.oauth ?? connector.signIn;
     if (!account || this.unavailable(connector)) return false;
     return account.status(this.context(row, AbortSignal.timeout(5_000))) === "connected";
+  }
+
+  /** Enabled installs, of any user, that keep a connection open. */
+  resumable() {
+    return this.db
+      .select({ row: installs, user: users })
+      .from(installs)
+      .innerJoin(users, eq(users.id, installs.userId))
+      .where(eq(installs.enabled, true))
+      .all()
+      .flatMap(({ row, user }) => {
+        const connector = connectors.get(row.connectorId);
+        return connector?.signIn?.resume ? [{ row, user, connector }] : [];
+      });
   }
 
   /** Enabled installs whose connector can be used. */

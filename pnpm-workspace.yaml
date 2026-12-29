@@ -2,8 +2,10 @@ packages:
   - apps/*
   - packages/*
 allowBuilds:
+  baileys: false
   better-sqlite3: true
   esbuild: true
+  protobufjs: false
 # One copy of the native module for us and for mtcute.
 overrides:
   better-sqlite3: ^13.2.0

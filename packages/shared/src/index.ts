@@ -164,7 +164,15 @@ export const signInSchema = z.union([
   z.object({ phone: z.string().regex(/^\+\d{6,15}$/, "Use the form +441234567890") }),
   z.object({ code: z.string().trim().min(3).max(10) }),
   z.object({ password: z.string().min(1).max(200) }),
+  /** The user says they have entered the link code on their phone. */
+  z.object({ confirm: z.literal(true) }),
 ]);
 
 export type SignInInput = z.output<typeof signInSchema>;
-export type SignInStep = "code_required" | "password_required" | "connected";
+export type SignInStep = "code_required" | "password_required" | "link_required" | "connected";
+
+export interface SignInResult {
+  step: SignInStep;
+  /** To be entered in the service's own app, for `link_required`. */
+  linkCode?: string;
+}

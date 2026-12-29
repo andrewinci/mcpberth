@@ -4,7 +4,7 @@ import {
   createInstallSchema,
   createTokenSchema,
   signInSchema,
-  type SignInStep,
+  type SignInResult,
   type Install,
   type InstallDetail,
   type Me,
@@ -262,7 +262,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     await connector.signIn.signOut(installs.context(row, signal));
   }
 
-  app.post<ById>("/api/installs/:id/sign-in", async (request): Promise<{ step: SignInStep }> => {
+  app.post<ById>("/api/installs/:id/sign-in", async (request): Promise<SignInResult> => {
     const { user, row, connector } = requireInstall(request);
     if (!connector.signIn) throw new HttpError(400, "This connector has no sign-in");
     requireAvailable(connector);
@@ -276,9 +276,10 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     });
     try {
       const context = installs.context(row, AbortSignal.timeout(env.TOOL_TIMEOUT_MS));
-      const step = await Promise.race([connector.signIn.step(context, input), timeout]);
-      if (step === "connected") sessions.toolsChanged(user.id);
-      return { step };
+      const outcome = await Promise.race([connector.signIn.step(context, input), timeout]);
+      const result = typeof outcome === "string" ? { step: outcome } : outcome;
+      if (result.step === "connected") sessions.toolsChanged(user.id);
+      return result;
     } catch (error) {
       if (error instanceof ConnectorError) throw new HttpError(400, error.message);
       throw error;

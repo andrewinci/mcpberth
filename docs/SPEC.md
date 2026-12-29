@@ -151,6 +151,9 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 - **Telegram (your account)**: MTProto user session (mtcute) created by a phone, code and 2FA sign-in
   on the install page (`POST /api/installs/:id/sign-in`). Lists, reads, searches, sends and marks read;
   the last two start off. Disconnecting or deleting the install ends the session.
+- **WhatsApp (your account)**: unofficial linked device (Baileys), linked with a phone-number code. It
+  has no server-side history, so synced and incoming messages are stored encrypted with the install
+  (200 per chat) and deleted on disconnect. Connections reopen when the server starts.
 - Tools may start switched off (`send_message`, `reply_permission`, `mark_read`).
 
 ## 7. MCP endpoint behaviour

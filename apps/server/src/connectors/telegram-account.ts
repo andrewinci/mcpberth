@@ -102,6 +102,7 @@ const signIn: NonNullable<Connector["signIn"]> = {
   secretKeys: ["session"],
   status: (ctx) => (ctx.getSecret("session") ? "connected" : "disconnected"),
   async step(ctx, input) {
+    if ("confirm" in input) throw new ConnectorError("Enter your phone number first.");
     try {
       if ("phone" in input) {
         drop(ctx.installId);
@@ -223,6 +224,7 @@ export const telegramAccount: Connector = {
       description: "Comma-separated chat IDs or @usernames. Empty allows every chat.",
     }),
   }),
+  usesTelegramApp: true,
   signIn,
   async healthcheck(ctx) {
     await use(ctx, (client) => client.getMe());

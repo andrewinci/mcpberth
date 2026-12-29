@@ -1,7 +1,13 @@
-import type { FieldOptions, OAuthStatus, SignInInput, SignInStep } from "@mcpberth/shared";
+import type {
+  FieldOptions,
+  OAuthStatus,
+  SignInInput,
+  SignInResult,
+  SignInStep,
+} from "@mcpberth/shared";
 import type { z } from "zod";
 
-export type { SignInStep };
+export type { SignInResult, SignInStep };
 
 /** Identifies mcpberth to Telegram; obtained by the operator. */
 export interface TelegramApp {
@@ -29,6 +35,8 @@ export interface InstallContext {
   config: Record<string, string | number | boolean>;
   getSecret(key: string): string | undefined;
   setSecret(key: string, value: string | null): void;
+  /** Keys of the secrets stored for this install. */
+  listSecrets(): string[];
   fetch: typeof fetch;
   /** Aborted when the tool call times out. */
   signal: AbortSignal;
@@ -63,6 +71,10 @@ export interface Connector {
   /** Short points that set this connector apart, shown in the catalog. */
   highlights?: string[];
   docsUrl?: string;
+  /** Needs the operator's Telegram app credentials. */
+  usesTelegramApp?: boolean;
+  /** Releases open connections when the server stops. */
+  close?(): void;
   /**
    * Fields with `.meta({ secret: true })` are encrypted and write-only. Fields with
    * `.meta({ dynamicOptions: true })` are picked from `options()`.
@@ -91,7 +103,9 @@ export interface Connector {
   /** A multi-step sign-in done on the install page, for services without OAuth. */
   signIn?: {
     status(ctx: InstallContext): OAuthStatus;
-    step(ctx: InstallContext, input: SignInInput): Promise<SignInStep>;
+    step(ctx: InstallContext, input: SignInInput): Promise<SignInStep | SignInResult>;
+    /** Reopens a signed-in connection when the server starts. */
+    resume?(ctx: InstallContext): void;
     signOut(ctx: InstallContext): Promise<void>;
     secretKeys: string[];
   };
