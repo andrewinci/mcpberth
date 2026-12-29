@@ -173,12 +173,14 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 ## 9. Web UI (pages)
 
 1. **Login** — username/password form and/or an OIDC sign-in button, depending on configuration.
-2. **Dashboard** — your endpoint URL, quick "copy config snippet" for Claude Desktop / Cursor / generic
-   JSON, list of installs with status badges.
+2. **Dashboard** — installs with status badges, call metrics per tool and recent failures over
+   24 h / 7 d / 30 d, getting-started steps, endpoint URL.
 3. **Catalog** — cards for each connector; **Install** button → creates install and opens its config page.
 4. **Install detail** — config form (generated from `configSchema`), Connect/Disconnect (OAuth), enable
    toggle, rename, "Test" button (runs `healthcheck`), list of tools exposed, delete.
-5. **Tokens** — create (name) → shows token once; list with prefix/last used; revoke.
+5. **Tokens** — create (name) → shows token once; list with prefix/last used; revoke. Client configs
+   (OpenCode CLI, Claude Desktop, Cursor, generic JSON) filled with a new or pasted token, with
+   optional Cloudflare Access service token headers and setup note.
 6. **Admin** (admins only) — users list, install counts, version/health.
 
 ## 10. HTTP API (session-cookie authenticated unless noted)

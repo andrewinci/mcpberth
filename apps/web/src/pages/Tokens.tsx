@@ -2,8 +2,8 @@ import type { CreatedToken, Me, Token } from "@mcpberth/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
+import { ConnectClient } from "../components/ConnectClient";
 import { Button, Card, CopyBlock, ErrorText, Input, Title } from "../components/ui";
-import { snippets } from "../snippets";
 
 export function Tokens({ me }: { me: Me }) {
   const queryClient = useQueryClient();
@@ -48,14 +48,12 @@ export function Tokens({ me }: { me: Me }) {
           <div className="mt-4 space-y-2 text-sm">
             <p className="font-medium">Copy this now. It will not be shown again.</p>
             <CopyBlock text={create.data.token} />
-            <details>
-              <summary className="cursor-pointer">Cursor config with this token</summary>
-              <CopyBlock text={snippets(me.baseUrl, create.data.token).Cursor} />
-            </details>
           </div>
         )}
       </Card>
+      <ConnectClient baseUrl={me.baseUrl} newToken={create.data?.token} />
       <Card>
+        <h2 className="mb-2 font-medium">Your tokens</h2>
         <ErrorText error={tokens.error ?? revoke.error} />
         {tokens.data?.length === 0 && <p className="text-sm">No tokens yet.</p>}
         <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">

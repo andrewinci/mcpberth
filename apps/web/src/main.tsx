@@ -2,7 +2,7 @@ import type { Me } from "@mcpberth/shared";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, NavLink, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-dom";
 import { api, ApiError } from "./api";
 import { ErrorText } from "./components/ui";
 import "./index.css";
@@ -12,7 +12,6 @@ import { Dashboard } from "./pages/Dashboard";
 import { InstallPage } from "./pages/InstallPage";
 import { Login } from "./pages/Login";
 import { Tokens } from "./pages/Tokens";
-import { Usage } from "./pages/Usage";
 
 function App() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me"), retry: false });
@@ -27,7 +26,6 @@ function App() {
     ["/", "Dashboard"],
     ["/catalog", "Catalog"],
     ["/tokens", "Tokens"],
-    ["/usage", "Usage"],
     ...(me.data.isAdmin ? [["/admin", "Admin"]] : []),
   ] as [string, string][];
 
@@ -48,7 +46,7 @@ function App() {
         <Route path="/catalog" element={<Catalog />} />
         <Route path="/installs/:id" element={<InstallPage />} />
         <Route path="/tokens" element={<Tokens me={me.data} />} />
-        <Route path="/usage" element={<Usage />} />
+        <Route path="/usage" element={<Navigate to="/" replace />} />
         {me.data.isAdmin && <Route path="/admin" element={<Admin />} />}
         <Route path="*" element={<p>Page not found.</p>} />
       </Routes>

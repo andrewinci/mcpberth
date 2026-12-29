@@ -1,22 +1,84 @@
-export function snippets(baseUrl: string, token = "YOUR_TOKEN") {
+export interface SnippetOptions {
+  baseUrl: string;
+  token: string;
+  /** Set when mcpberth sits behind Cloudflare Access with a service token. */
+  access?: { clientId: string; clientSecret: string };
+}
+
+export const clients = ["OpenCode", "Claude Desktop", "Cursor", "Generic JSON"] as const;
+export type ClientName = (typeof clients)[number];
+
+export interface Snippet {
+  label: string;
+  text: string;
+}
+
+const json = (value: unknown) => JSON.stringify(value, null, 2);
+const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+
+export function snippets({
+  baseUrl,
+  token,
+  access,
+}: SnippetOptions): Record<ClientName, Snippet[]> {
   const url = `${baseUrl}/mcp`;
-  const authorization = `Bearer ${token}`;
-  const json = (value: unknown) => JSON.stringify(value, null, 2);
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    ...(access && {
+      "CF-Access-Client-Id": access.clientId,
+      "CF-Access-Client-Secret": access.clientSecret,
+    }),
+  };
+
+  const command = [
+    `opencode mcp add mcpberth --global --url ${quote(url)}`,
+    ...Object.entries(headers).map(([name, value]) => `--header ${quote(`${name}=${value}`)}`),
+  ].join(" \\\n  ");
+
+  // mcp-remote mangles spaces in arguments on some platforms, so values go through env vars.
+  const env = Object.fromEntries(
+    Object.values(headers).map((value, i) => [`MCPBERTH_HEADER_${i + 1}`, value]),
+  );
+  const insecure = url.startsWith("http:") && !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(url);
+  const remoteArgs = Object.keys(headers).flatMap((name, i) => [
+    "--header",
+    `${name}:\${MCPBERTH_HEADER_${i + 1}}`,
+  ]);
+
   return {
-    "Claude Desktop": json({
-      mcpServers: {
-        mcpberth: {
-          command: "npx",
-          args: ["-y", "mcp-remote", url, "--header", "Authorization:${AUTH_HEADER}"],
-          env: { AUTH_HEADER: authorization },
-        },
+    OpenCode: [
+      { label: "Run this command", text: command },
+      { label: "Then check the connection", text: "opencode mcp list" },
+      {
+        label: "Or add it to opencode.json yourself",
+        text: json({
+          $schema: "https://opencode.ai/config.json",
+          mcp: { servers: { mcpberth: { type: "remote", url, oauth: false, headers } } },
+        }),
       },
-    }),
-    Cursor: json({ mcpServers: { mcpberth: { url, headers: { Authorization: authorization } } } }),
-    "Generic JSON": json({
-      mcpServers: {
-        mcpberth: { type: "streamable-http", url, headers: { Authorization: authorization } },
+    ],
+    "Claude Desktop": [
+      {
+        label: "Add to claude_desktop_config.json",
+        text: json({
+          mcpServers: {
+            mcpberth: {
+              command: "npx",
+              args: ["-y", "mcp-remote", url, ...(insecure ? ["--allow-http"] : []), ...remoteArgs],
+              env,
+            },
+          },
+        }),
       },
-    }),
+    ],
+    Cursor: [
+      { label: "Add to mcp.json", text: json({ mcpServers: { mcpberth: { url, headers } } }) },
+    ],
+    "Generic JSON": [
+      {
+        label: "For other Streamable HTTP clients",
+        text: json({ mcpServers: { mcpberth: { type: "streamable-http", url, headers } } }),
+      },
+    ],
   };
 }

@@ -57,7 +57,7 @@ Releases: push a `vX.Y.Z` tag to publish a versioned image.
 
 ## Monitoring
 
-The **Usage** page shows each user their calls, failures and latency per tool, with recent error
+The **Dashboard** shows each user their calls, failures and latency per tool, with recent error
 messages. Admins also see totals across users. Call history is kept for 30 days; arguments and
 results are never stored.
 
@@ -94,7 +94,8 @@ hostname, so that mcpberth is never open to everyone.
    mcpberth needs no other public exposure.
 5. Set `BASE_URL=https://mcp.example.com`.
 
-Clients then send the service token along with their mcpberth token. In Cursor:
+Clients then send the service token along with their mcpberth token. The **Tokens** page generates
+these configs, including for OpenCode. In Cursor:
 
 ```json
 {
