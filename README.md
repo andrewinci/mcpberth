@@ -53,6 +53,72 @@ docker run -d --env-file .env -p 8080:8080 -v mcpberth-data:/data \
 
 Releases: push a `vX.Y.Z` tag to publish a versioned image.
 
+## Expose it with Cloudflare Tunnel
+
+This publishes mcpberth without opening inbound ports: people sign in through Cloudflare Access, and
+LLM clients authenticate with an Access service token. Create the Access rules before the tunnel
+hostname, so that mcpberth is never open to everyone.
+
+1. In Cloudflare Zero Trust, create a **service token** (Access → Service Auth) and save its client
+   ID and secret.
+2. Create a self-hosted Access application for `mcp.example.com` with an **Allow** policy listing your
+   emails or identity provider group. This covers the web UI.
+3. Create a second self-hosted Access application for the paths `mcp.example.com/mcp`,
+   `mcp.example.com/sse` and `mcp.example.com/messages`, with a policy whose action is
+   **Service Auth** and which includes the service token.
+4. Create a tunnel, run `cloudflared` next to mcpberth with the tunnel token, and route
+   `mcp.example.com` to mcpberth, for example `http://mcpberth.<namespace>.svc:8080` in Kubernetes.
+   mcpberth needs no other public exposure.
+5. Set `BASE_URL=https://mcp.example.com`.
+
+Clients then send the service token along with their mcpberth token. In Cursor:
+
+```json
+{
+  "mcpServers": {
+    "mcpberth": {
+      "url": "https://mcp.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer mb_...",
+        "CF-Access-Client-Id": "<client id>",
+        "CF-Access-Client-Secret": "<client secret>"
+      }
+    }
+  }
+}
+```
+
+In Claude Desktop, through `mcp-remote`:
+
+```json
+{
+  "mcpServers": {
+    "mcpberth": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.example.com/mcp",
+        "--header",
+        "Authorization:${AUTH_HEADER}",
+        "--header",
+        "CF-Access-Client-Id:${CF_ID}",
+        "--header",
+        "CF-Access-Client-Secret:${CF_SECRET}"
+      ],
+      "env": {
+        "AUTH_HEADER": "Bearer mb_...",
+        "CF_ID": "<client id>",
+        "CF_SECRET": "<client secret>"
+      }
+    }
+  }
+}
+```
+
+Web-based clients that cannot send custom headers, such as the claude.ai and ChatGPT connectors, do
+not work with this setup.
+
 ## Develop
 
 `pnpm dev` runs the API (reading `.env`, which needs the variables above; a password login is enough) and the Vite dev
