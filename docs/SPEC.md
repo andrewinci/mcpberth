@@ -154,6 +154,9 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 - **WhatsApp (your account)**: unofficial linked device (Baileys), linked with a phone-number code. It
   has no server-side history, so synced and incoming messages are stored encrypted with the install
   (200 per chat) and deleted on disconnect. Connections reopen when the server starts.
+- **Apple iCloud** (Mail over IMAP/SMTP, Calendar over CalDAV, Contacts over CardDAV): per-user address
+  and app-specific password, no operator setup. Requests only go to `icloud.com` hosts. `send_message`
+  and `delete_contact` start off.
 - Tools may start switched off (`send_message`, `reply_permission`, `mark_read`).
 
 ## 7. MCP endpoint behaviour

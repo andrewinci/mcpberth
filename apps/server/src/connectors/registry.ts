@@ -5,6 +5,9 @@ import { gmail } from "./gmail.js";
 import { googleCalendar } from "./google-calendar.js";
 import { googleDrive } from "./google-drive.js";
 import { googleTasks } from "./google-tasks.js";
+import { icloudCalendar } from "./icloud-calendar.js";
+import { icloudContacts } from "./icloud-contacts.js";
+import { icloudMail } from "./icloud-mail.js";
 import { opencode } from "./opencode.js";
 import { telegram } from "./telegram.js";
 import { telegramAccount } from "./telegram-account.js";
@@ -17,6 +20,9 @@ export const connectors: ReadonlyMap<string, Connector> = new Map(
     gmail,
     googleDrive,
     googleTasks,
+    icloudMail,
+    icloudCalendar,
+    icloudContacts,
     opencode,
     telegram,
     telegramAccount,

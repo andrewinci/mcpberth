@@ -6,6 +6,11 @@ allowBuilds:
   better-sqlite3: true
   esbuild: true
   protobufjs: false
+minimumReleaseAgeExclude:
+  - "@zone-eu/mailsplit@5.4.34"
+  - imapflow@2.15.3
+  - libmime@5.6.6
+  - mailparser@3.15.17
 # One copy of the native module for us and for mtcute.
 overrides:
   better-sqlite3: ^13.2.0
