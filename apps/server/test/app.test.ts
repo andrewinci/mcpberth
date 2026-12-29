@@ -1,0 +1,219 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { installSecrets, tokens } from "../src/db/schema.js";
+import { login, startApp, startOidc, type TestApp } from "./helpers.js";
+
+let provider: Awaited<ReturnType<typeof startOidc>>;
+let server: TestApp;
+let google: { refreshError?: string; calls: { url: string; body?: string }[] };
+
+const fakeGoogle: typeof fetch = async (input, init) => {
+  const url = String(input);
+  google.calls.push({ url, body: init?.body?.toString() });
+  if (url === "https://oauth2.googleapis.com/token") {
+    if (google.refreshError) return Response.json({ error: google.refreshError }, { status: 400 });
+    return Response.json({ access_token: "access", refresh_token: "refresh", expires_in: 0 });
+  }
+  if (url.includes("/settings/timezone")) return Response.json({ value: "Europe/London" });
+  return Response.json({ items: [{ id: "primary" }] });
+};
+
+beforeAll(async () => {
+  provider = await startOidc();
+  google = { calls: [] };
+  server = await startApp(provider.oidc.issuer.url!, { fetch: fakeGoogle });
+});
+
+afterAll(async () => {
+  await server.app.close();
+  await provider.oidc.stop();
+});
+
+async function loginAs(name: string) {
+  Object.assign(provider.user, { sub: name, email: `${name}@example.com`, name });
+  return login(server);
+}
+
+async function connect(token: string, kind: "http" | "sse" = "http") {
+  const headers = { authorization: `Bearer ${token}` };
+  const transport =
+    kind === "http"
+      ? new StreamableHTTPClientTransport(new URL(`${server.url}/mcp`), {
+          requestInit: { headers },
+        })
+      : new SSEClientTransport(new URL(`${server.url}/sse`), {
+          requestInit: { headers },
+          eventSourceInit: {
+            fetch: (url, init) => fetch(url, { ...init, headers: { ...init.headers, ...headers } }),
+          },
+        });
+  const client = new Client({ name: "test", version: "1" });
+  await client.connect(transport);
+  return client;
+}
+
+const text = (result: unknown) => (result as { content: { text: string }[] }).content[0]!.text;
+
+describe("auth and API", () => {
+  it("serves health checks without auth", async () => {
+    expect((await fetch(`${server.url}/healthz`)).status).toBe(200);
+    expect((await fetch(`${server.url}/readyz`)).status).toBe(200);
+  });
+
+  it("requires a session, and a CSRF header for mutations", async () => {
+    expect((await fetch(`${server.url}/api/me`)).status).toBe(401);
+    const alice = await loginAs("alice");
+    expect((await alice.request("/api/me")).body).toMatchObject({
+      email: "alice@example.com",
+      isAdmin: true,
+    });
+    const forged = await fetch(`${server.url}/api/tokens`, {
+      method: "POST",
+      headers: { cookie: alice.cookie, "content-type": "application/json" },
+      body: JSON.stringify({ name: "x" }),
+    });
+    expect(forged.status).toBe(403);
+  });
+
+  it("keeps users apart and limits admin pages to admins", async () => {
+    const alice = await loginAs("alice");
+    const bob = await loginAs("bob");
+    const { body: install } = await alice.request("/api/installs", "POST", { connectorId: "echo" });
+    expect((await bob.request(`/api/installs/${install.id}`)).status).toBe(404);
+    expect((await bob.request(`/api/installs/${install.id}`, "DELETE")).status).toBe(404);
+    expect((await bob.request("/api/admin/users")).status).toBe(403);
+    expect((await alice.request("/api/admin/users")).body).toHaveLength(2);
+    await alice.request(`/api/installs/${install.id}`, "DELETE");
+  });
+});
+
+describe("MCP endpoint", () => {
+  it("rejects missing and unknown tokens", async () => {
+    for (const authorization of ["", `Bearer mh_${"a".repeat(32)}`]) {
+      const response = await fetch(`${server.url}/mcp`, {
+        method: "POST",
+        headers: { authorization },
+      });
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toBe("Bearer");
+    }
+  });
+
+  it.each(["http", "sse"] as const)("lists and calls tools over %s", async (kind) => {
+    const user = await loginAs(`carol-${kind}`);
+    const { body: token } = await user.request("/api/tokens", "POST", { name: "t" });
+    const client = await connect(token.token, kind);
+    expect((await client.listTools()).tools).toEqual([]);
+
+    const changed = new Promise((resolve) =>
+      client.setNotificationHandler(ToolListChangedNotificationSchema, resolve),
+    );
+    // The notification needs the client's event stream, which opens after connect resolves.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const { body: first } = await user.request("/api/installs", "POST", { connectorId: "echo" });
+    await changed;
+
+    expect((await client.listTools()).tools.map((t) => t.name)).toEqual(["echo__echo"]);
+    const call = { name: "echo__echo", arguments: { message: "hi" } };
+    expect(text(await client.callTool(call))).toBe("hi");
+    expect((await client.callTool({ ...call, arguments: {} })).isError).toBe(true);
+
+    await user.request("/api/installs", "POST", { connectorId: "echo" });
+    expect((await client.listTools()).tools.map((t) => t.name)).toEqual([
+      "echo__echo",
+      "echo_2__echo",
+    ]);
+    await user.request(`/api/installs/${first.id}`, "PATCH", { enabled: false });
+    expect((await client.listTools()).tools.map((t) => t.name)).toEqual(["echo_2__echo"]);
+
+    await user.request(`/api/tokens/${token.id}`, "DELETE");
+    await expect(client.listTools()).rejects.toThrow();
+    await client.close();
+  });
+
+  it("stores only a hash of each token", async () => {
+    const user = await loginAs("dave");
+    const { body } = await user.request("/api/tokens", "POST", { name: "t" });
+    expect(JSON.stringify(server.db.select().from(tokens).all())).not.toContain(body.token);
+    expect((await user.request("/api/tokens")).body[0]).not.toHaveProperty("token");
+  });
+
+  it("rate limits per token", async () => {
+    const limited = await startApp(provider.oidc.issuer.url!, {
+      env: { RATE_LIMIT_PER_MINUTE: "1" },
+    });
+    const user = await login(limited);
+    const { body } = await user.request("/api/tokens", "POST", { name: "t" });
+    const post = () =>
+      fetch(`${limited.url}/mcp`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${body.token}` },
+      });
+    expect((await post()).status).toBe(400);
+    expect((await post()).status).toBe(429);
+    await limited.app.close();
+  });
+});
+
+describe("Google Calendar", () => {
+  it("connects over OAuth, calls tools and handles a revoked grant", async () => {
+    const user = await loginAs("erin");
+    const { body: created } = await user.request("/api/installs", "POST", {
+      connectorId: "google-calendar",
+    });
+    const path = `/api/installs/${created.id}`;
+    expect(created.status).toBe("needs_config");
+
+    const saved = await user.request(path, "PATCH", {
+      config: { client_id: "cid", client_secret: "topsecret" },
+    });
+    expect(saved.body).toMatchObject({ status: "disconnected", secretsSet: ["client_secret"] });
+    expect(JSON.stringify(saved.body)).not.toContain("topsecret");
+    expect(JSON.stringify(server.db.select().from(installSecrets).all())).not.toContain(
+      "topsecret",
+    );
+
+    const start = await user.request(`${path}/oauth/start`);
+    const authorize = new URL(start.location!);
+    expect(authorize.searchParams.get("redirect_uri")).toBe(
+      "http://localhost:8080/oauth/callback/google-calendar",
+    );
+    const callback = `/oauth/callback/google-calendar?code=abc&state=${authorize.searchParams.get("state")}`;
+    expect((await user.request(callback)).location).toBe(`/installs/${created.id}?oauth=connected`);
+    expect((await user.request(callback)).status).toBe(400);
+    expect((await user.request(path)).body.status).toBe("connected");
+    expect((await user.request(`${path}/test`, "POST")).body.ok).toBe(true);
+
+    // Saving without retyping the secret keeps both it and the connection.
+    await user.request(path, "PATCH", { config: { client_id: "cid", client_secret: "" } });
+    expect((await user.request(path)).body.status).toBe("connected");
+
+    const { body: token } = await user.request("/api/tokens", "POST", { name: "t" });
+    const client = await connect(token.token);
+    expect((await client.listTools()).tools).toHaveLength(7);
+
+    const event = await client.callTool({
+      name: "google_calendar__create_event",
+      arguments: { summary: "s", start: "2026-01-01T10:00:00", end: "2026-01-01T11:00:00" },
+    });
+    expect(event.isError).toBeFalsy();
+    expect(JSON.parse(google.calls.at(-1)!.body!).start).toEqual({
+      dateTime: "2026-01-01T10:00:00",
+      timeZone: "Europe/London",
+      date: null,
+    });
+
+    google.refreshError = "invalid_grant";
+    const failed = await client.callTool({
+      name: "google_calendar__list_calendars",
+      arguments: {},
+    });
+    expect(failed.isError).toBe(true);
+    expect(text(failed)).toContain("Connect");
+    expect((await user.request(path)).body.status).toBe("disconnected");
+    await client.close();
+  });
+});

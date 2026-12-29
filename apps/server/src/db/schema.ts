@@ -1,0 +1,82 @@
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+
+export const users = sqliteTable(
+  "users",
+  {
+    id: text("id").primaryKey(),
+    oidcIssuer: text("oidc_issuer").notNull(),
+    oidcSubject: text("oidc_subject").notNull(),
+    email: text("email").notNull(),
+    name: text("name"),
+    isAdmin: integer("is_admin", { mode: "boolean" }).notNull(),
+    createdAt: integer("created_at").notNull(),
+    lastLoginAt: integer("last_login_at").notNull(),
+  },
+  (t) => [uniqueIndex("users_identity").on(t.oidcIssuer, t.oidcSubject)],
+);
+
+export const installs = sqliteTable(
+  "installs",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    connectorId: text("connector_id").notNull(),
+    displayName: text("display_name").notNull(),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    configJson: text("config_json", { mode: "json" })
+      .$type<Record<string, string | number | boolean>>()
+      .notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("installs_user").on(t.userId)],
+);
+
+export const installSecrets = sqliteTable(
+  "install_secrets",
+  {
+    installId: text("install_id")
+      .notNull()
+      .references(() => installs.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    ciphertext: text("ciphertext").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.installId, t.key] })],
+);
+
+export const tokens = sqliteTable(
+  "tokens",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    prefix: text("prefix").notNull(),
+    lastUsedAt: integer("last_used_at"),
+    createdAt: integer("created_at").notNull(),
+    revokedAt: integer("revoked_at"),
+  },
+  (t) => [index("tokens_user").on(t.userId)],
+);
+
+export const oauthStates = sqliteTable("oauth_states", {
+  state: text("state").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  installId: text("install_id")
+    .notNull()
+    .references(() => installs.id, { onDelete: "cascade" }),
+  codeVerifier: text("code_verifier").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});

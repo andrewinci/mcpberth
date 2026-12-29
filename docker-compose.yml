@@ -1,0 +1,36 @@
+# Local evaluation with a mock identity provider that signs you in as an admin without a password.
+# Do not deploy this: see README.md for production settings.
+services:
+  oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    environment:
+      SERVER_PORT: "8090"
+      JSON_CONFIG: >
+        {"interactiveLogin": false, "tokenCallbacks": [{"issuerId": "default", "requestMappings": [
+        {"requestParam": "grant_type", "match": "*", "claims":
+        {"sub": "dev", "email": "dev@example.com", "name": "Dev User", "aud": ["mcphub"]}}]}]}
+    # Published here because mcphub shares this container's network, so that the issuer is
+    # http://localhost:8090 for both the browser and mcphub.
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8090:8090"
+
+  mcphub:
+    build: .
+    network_mode: service:oidc
+    depends_on: [oidc]
+    read_only: true
+    tmpfs: [/tmp]
+    volumes: [data:/data]
+    environment:
+      BASE_URL: http://localhost:8080
+      OIDC_ISSUER: http://localhost:8090/default
+      OIDC_CLIENT_ID: mcphub
+      OIDC_CLIENT_SECRET: mock
+      ADMIN_EMAILS: dev@example.com
+      # Throwaway values for local use only.
+      MCPHUB_ENCRYPTION_KEY: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+      SESSION_SECRET: local-development-session-secret-not-for-production
+
+volumes:
+  data:

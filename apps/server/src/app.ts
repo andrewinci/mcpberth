@@ -1,0 +1,84 @@
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import secureSession from "@fastify/secure-session";
+import fastifyStatic from "@fastify/static";
+import { sql } from "drizzle-orm";
+import Fastify from "fastify";
+import type { AppContext } from "./context.js";
+import { SecretBox, sha256 } from "./crypto.js";
+import type { Db } from "./db/index.js";
+import type { Env } from "./env.js";
+import { Sessions } from "./mcp/sessions.js";
+import { apiRoutes } from "./routes/api.js";
+import { authRoutes } from "./routes/auth.js";
+import { mcpRoutes } from "./routes/mcp.js";
+import { Installs } from "./services/installs.js";
+import { Tokens } from "./services/tokens.js";
+
+const publicDir = join(dirname(fileURLToPath(import.meta.url)), "public");
+const SESSION_SECONDS = 7 * 24 * 60 * 60;
+
+export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch } = {}) {
+  const app = Fastify({
+    logger: {
+      level: env.LOG_LEVEL,
+      // Query strings carry OAuth codes, so only the path is logged.
+      serializers: {
+        req: (req) => ({ method: req.method, url: req.url.split("?")[0] }),
+      },
+    },
+    forceCloseConnections: true,
+  });
+
+  const ctx: AppContext = {
+    env,
+    db,
+    installs: new Installs(db, new SecretBox(env.MCPHUB_ENCRYPTION_KEY), options.fetch ?? fetch),
+    tokens: new Tokens(db),
+    sessions: new Sessions(),
+  };
+
+  await app.register(secureSession, {
+    key: Buffer.from(sha256(env.SESSION_SECRET), "hex"),
+    cookieName: "mcphub_session",
+    expiry: SESSION_SECONDS,
+    cookie: {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: env.BASE_URL.startsWith("https:"),
+      maxAge: SESSION_SECONDS,
+    },
+  });
+
+  app.setErrorHandler<Error & { statusCode?: number }>((error, request, reply) => {
+    const status = error.statusCode ?? 500;
+    if (status >= 500) request.log.error({ err: error }, "request failed");
+    return reply
+      .code(status)
+      .send({ error: status >= 500 ? "Internal server error" : error.message });
+  });
+
+  app.get("/healthz", async () => ({ status: "ok" }));
+  app.get("/readyz", async () => {
+    db.run(sql`select 1`);
+    return { status: "ok" };
+  });
+
+  authRoutes(app, ctx);
+  mcpRoutes(app, ctx);
+  await app.register(async (scope) => apiRoutes(scope, ctx));
+
+  if (existsSync(publicDir)) {
+    await app.register(fastifyStatic, { root: publicDir });
+    app.setNotFoundHandler((request, reply) => {
+      const spaRoute = request.method === "GET" && !/^\/(api|auth|oauth)\//.test(request.url);
+      return spaRoute ? reply.sendFile("index.html") : reply.code(404).send({ error: "Not found" });
+    });
+  }
+
+  app.addHook("preClose", async () => ctx.sessions.closeAll());
+
+  return app;
+}
