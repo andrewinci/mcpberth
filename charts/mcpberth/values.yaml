@@ -34,8 +34,8 @@ networkPolicy:
   #   {namespace: monitoring, labels: {app.kubernetes.io/name: prometheus}}
   # An empty list lets nothing in.
   ingressFrom:
-    - {namespace: traefik}
-    - {namespace: cloudflared}
+    - { namespace: traefik }
+    - { namespace: cloudflared }
   port: 8080
 
 # Everything below is passed to the bjw-s common library:

@@ -186,7 +186,6 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
     return reply.redirect("/");
   });
 
-
   // Ends every web session of the user, including copies of the cookie. Tokens are separate.
   app.post("/auth/logout-all", async (request, reply) => {
     if (request.headers["x-requested-with"] !== "mcpberth") {
@@ -203,6 +202,7 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
     request.session.delete();
     return reply.code(204).send();
   });
+
   // POST with the custom header, so that a link on another site cannot sign the user out.
   app.post("/auth/logout", async (request, reply) => {
     if (request.headers["x-requested-with"] !== "mcpberth") {
