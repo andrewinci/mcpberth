@@ -7,6 +7,7 @@ import type { AppContext } from "../context.js";
 import { users } from "../db/schema.js";
 import { sha256 } from "../crypto.js";
 import { type Identity, isAdmin, isEmailAllowed, isUserAllowed, LOCAL_ISSUER } from "../env.js";
+import { callerOf } from "../mcp/caller.js";
 import { RateLimiter } from "../mcp/rate-limit.js";
 
 declare module "@fastify/secure-session" {
@@ -55,6 +56,12 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
 
     request.session.regenerate();
     request.session.set("userId", user.id);
+    ctx.monitoring.event({
+      userId: user.id,
+      type: "login",
+      detail: identity.oidcIssuer === LOCAL_ISSUER ? "password" : "single sign-on",
+      ...callerOf(request, env.TRUST_PROXY),
+    });
   }
 
   app.get("/auth/methods", async (): Promise<AuthMethods> => ({
@@ -85,6 +92,8 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
     const passwordOk = body.success && matches(body.data.password, password);
     if (!userOk || !passwordOk) {
       request.log.warn({ ip: request.ip }, "password login failed");
+      const caller = callerOf(request, env.TRUST_PROXY);
+      ctx.monitoring.event({ type: "login_failed", detail: "password", ...caller });
       return reply.code(401).send({ error: "Wrong username or password" });
     }
     signIn(request, { oidcIssuer: LOCAL_ISSUER, oidcSubject: username, email: username }, null);
@@ -178,6 +187,12 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post("/auth/logout", async (request, reply) => {
     if (request.headers["x-requested-with"] !== "mcpberth") {
       return reply.code(403).send({ error: "Missing X-Requested-With header" });
+    }
+    const userId = request.session.get("userId");
+    if (userId) {
+      const user = db.select().from(users).where(eq(users.id, userId)).get();
+      const caller = callerOf(request, env.TRUST_PROXY);
+      if (user) ctx.monitoring.event({ userId, type: "logout", ...caller });
     }
     request.session.delete();
     return reply.code(204).send();

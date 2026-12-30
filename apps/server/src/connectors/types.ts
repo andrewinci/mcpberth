@@ -1,10 +1,12 @@
 import type {
+  ConnectorCategory,
   FieldOptions,
   OAuthStatus,
   SignInInput,
   SignInResult,
   SignInStep,
 } from "@mcpberth/shared";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { z } from "zod";
 
 export type { SignInResult, SignInStep };
@@ -24,6 +26,7 @@ export interface OAuthClient {
 export interface ConnectorSettings {
   telegramApp?: TelegramApp;
   oauthClients: Record<string, OAuthClient>;
+  allowedMcpHosts?: string[];
 }
 
 export interface InstallContext {
@@ -35,6 +38,10 @@ export interface InstallContext {
   config: Record<string, string | number | boolean>;
   getSecret(key: string): string | undefined;
   setSecret(key: string, value: string | null): void;
+  /** What `discover()` last returned. */
+  discovered?: unknown;
+  /** Hosts custom MCP servers may be on; empty allows any. */
+  allowedMcpHosts?: string[];
   /** Keys of the secrets stored for this install. */
   listSecrets(): string[];
   fetch: typeof fetch;
@@ -48,6 +55,8 @@ export interface ToolDefinition {
   name: string;
   description: string;
   input: z.ZodObject;
+  /** Sent to clients instead of the schema of `input`, for tools described by someone else. */
+  inputSchema?: Record<string, unknown>;
   handler(input: never): Promise<unknown>;
 }
 
@@ -68,6 +77,11 @@ export interface Connector {
   name: string;
   description: string;
   icon: string;
+  category: ConnectorCategory;
+  /** Every install is its own thing, so tools are named after the install. */
+  namedByInstall?: boolean;
+  /** Asks the service which tools it has; the answer is kept with the install. */
+  discover?(ctx: InstallContext): Promise<unknown[]>;
   /** Short points that set this connector apart, shown in the catalog. */
   highlights?: string[];
   docsUrl?: string;
@@ -125,3 +139,8 @@ export class FileResult {
 
 /** An error whose message is safe and useful to show to the user. */
 export class ConnectorError extends Error {}
+
+/** A result passed on from another MCP server. */
+export class McpResult {
+  constructor(readonly result: CallToolResult) {}
+}

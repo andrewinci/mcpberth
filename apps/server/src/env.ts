@@ -55,6 +55,7 @@ const schema = z
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     TELEGRAM_API_ID: z.coerce.number().int().positive().optional(),
     TELEGRAM_API_HASH: z.string().min(1).optional(),
+    CUSTOM_MCP_ALLOWED_HOSTS: list,
     METRICS_TOKEN: z.string().min(16).optional(),
     TOOL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   })

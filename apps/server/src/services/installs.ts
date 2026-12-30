@@ -54,12 +54,15 @@ export class Installs {
     for (const row of rows) {
       perConnector.set(row.connectorId, (perConnector.get(row.connectorId) ?? 0) + 1);
     }
-    const used = new Set<string>();
+    // Reserved for the skills tool.
+    const used = new Set<string>(["skills"]);
     const result = new Map<string, string>();
     for (const row of rows) {
       const fallback = slugify(row.connectorId);
       const base =
-        perConnector.get(row.connectorId) === 1 ? fallback : slugify(row.displayName) || fallback;
+        perConnector.get(row.connectorId) === 1 && !connectors.get(row.connectorId)?.namedByInstall
+          ? fallback
+          : slugify(row.displayName) || fallback;
       let slug = base;
       for (let n = 2; used.has(slug); n++) slug = `${base}_${n}`;
       used.add(slug);
@@ -111,6 +114,8 @@ export class Installs {
       oauthClient:
         this.settings.oauthClients[connectors.get(row.connectorId)?.oauth?.provider ?? ""],
       telegramApp: this.settings.telegramApp,
+      allowedMcpHosts: this.settings.allowedMcpHosts,
+      discovered: row.discovered ?? undefined,
       config: row.configJson,
       getSecret: (key) => this.getSecret(row.id, key),
       setSecret: (key, value) => this.setSecret(row.id, key, value),

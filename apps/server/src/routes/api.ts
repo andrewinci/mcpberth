@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import {
   type AdminHealth,
+  type AuditType,
   createInstallSchema,
   createTokenSchema,
+  skillSchema,
   signInSchema,
   type SignInResult,
   type Install,
@@ -21,7 +23,9 @@ import { installs as installsTable, oauthStates, users } from "../db/schema.js";
 import { toolName } from "../mcp/aggregator.js";
 import type { InstallRow } from "../services/installs.js";
 import { RETENTION_DAYS } from "../services/monitoring.js";
+import { SkillError } from "../services/skills.js";
 import { version } from "../version.js";
+import { callerOf } from "../mcp/caller.js";
 import { currentUser } from "./auth.js";
 
 class HttpError extends Error {
@@ -42,7 +46,11 @@ function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
 type ById = { Params: { id: string } };
 
 export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
-  const { env, db, installs, tokens, sessions } = ctx;
+  const { env, db, installs, tokens, sessions, skills, monitoring } = ctx;
+
+  function audit(request: FastifyRequest, userId: string, type: AuditType, detail?: string) {
+    monitoring.event({ userId, type, detail, ...callerOf(request, env.TRUST_PROXY) });
+  }
 
   app.addHook("onRequest", async (request) => {
     const mutation = !["GET", "HEAD", "OPTIONS"].includes(request.method);
@@ -158,6 +166,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       enabled: true,
       configJson: {},
       disabledTools: [],
+      discovered: null,
       createdAt: Date.now(),
     };
     row.disabledTools = connector
@@ -165,6 +174,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       .filter((tool) => tool.defaultDisabled)
       .map((tool) => tool.name);
     db.insert(installsTable).values(row).run();
+    audit(request, user.id, "install_added", displayName);
     sessions.toolsChanged(user.id);
     return reply.code(201).send(detail(user.id, row, connector));
   });
@@ -239,6 +249,19 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       for (const [key, value] of Object.entries(secrets)) installs.setSecret(row.id, key, value);
     });
     sessions.toolsChanged(user.id);
+    audit(request, user.id, "install_changed", updated.displayName);
+    if (body.config && connector.discover) {
+      // A different address is a different server: what was found there before means nothing.
+      if (config.url !== row.configJson.url) updated.discovered = null;
+      await refreshTools(updated, connector).catch((error: unknown) => {
+        if (!(error instanceof ConnectorError)) throw error;
+        db.update(installsTable)
+          .set({ discovered: updated.discovered })
+          .where(eq(installsTable.id, row.id))
+          .run();
+      });
+      sessions.toolsChanged(user.id);
+    }
     return detail(user.id, updated, connector);
   });
 
@@ -254,6 +277,26 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       throw error;
     }
   });
+
+  /**
+   * Asks a service what tools it has. Tools that appear later start switched off, so a server
+   * cannot slip new ones to the assistant unnoticed.
+   */
+  async function refreshTools(row: InstallRow, connector: Connector): Promise<number> {
+    const signal = AbortSignal.timeout(env.TOOL_TIMEOUT_MS);
+    const found = (await connector.discover!(installs.context(row, signal))) as { name: string }[];
+    if (row.discovered) {
+      const before = new Set((row.discovered as { name: string }[]).map((tool) => tool.name));
+      const added = found.filter((tool) => !before.has(tool.name)).map((tool) => tool.name);
+      row.disabledTools = [...new Set([...row.disabledTools, ...added])];
+    }
+    row.discovered = found;
+    db.update(installsTable)
+      .set({ discovered: found, disabledTools: row.disabledTools })
+      .where(eq(installsTable.id, row.id))
+      .run();
+    return found.length;
+  }
 
   /** Ends a signed-in session with the service, not only our copy of it. */
   async function signOut(row: InstallRow, connector: Connector) {
@@ -278,7 +321,10 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       const context = installs.context(row, AbortSignal.timeout(env.TOOL_TIMEOUT_MS));
       const outcome = await Promise.race([connector.signIn.step(context, input), timeout]);
       const result = typeof outcome === "string" ? { step: outcome } : outcome;
-      if (result.step === "connected") sessions.toolsChanged(user.id);
+      if (result.step === "connected") {
+        audit(request, user.id, "account_connected", row.displayName);
+        sessions.toolsChanged(user.id);
+      }
       return result;
     } catch (error) {
       if (error instanceof ConnectorError) throw new HttpError(400, error.message);
@@ -292,13 +338,24 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     const { user, row, connector } = requireInstall(request);
     await signOut(row, connector);
     db.delete(installsTable).where(eq(installsTable.id, row.id)).run();
+    audit(request, user.id, "install_removed", row.displayName);
     sessions.toolsChanged(user.id);
     return reply.code(204).send();
   });
 
   app.post<ById>("/api/installs/:id/test", async (request) => {
-    const { row, connector } = requireInstall(request);
+    const { user, row, connector } = requireInstall(request);
     requireAvailable(connector);
+    if (connector.discover) {
+      try {
+        const found = await refreshTools(row, connector);
+        sessions.toolsChanged(user.id);
+        return { ok: true, message: `Connection works. Found ${found} tools.` };
+      } catch (error) {
+        if (error instanceof ConnectorError) return { ok: false, message: error.message };
+        throw error;
+      }
+    }
     if (!connector.healthcheck) return { ok: true, message: "Nothing to test" };
     try {
       await connector.healthcheck(installs.context(row, AbortSignal.timeout(env.TOOL_TIMEOUT_MS)));
@@ -345,6 +402,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post<ById>("/api/installs/:id/oauth/disconnect", async (request) => {
     const { user, row, connector } = requireInstall(request);
     await signOut(row, connector);
+    audit(request, user.id, "account_disconnected", row.displayName);
     for (const key of connector.oauth?.secretKeys ?? []) installs.setSecret(row.id, key, null);
     // Choices made from this account's data mean nothing for the next one.
     const config = { ...row.configJson };
@@ -388,6 +446,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
       request.log.warn({ err }, "connector OAuth failed");
       return back("failed");
     }
+    audit(request, user.id, "account_connected", row.displayName);
     return back("connected");
   });
 
@@ -406,11 +465,87 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     return ctx.monitoring.stats(parse(period, request.query).days);
   });
 
+  function skillsChanged(userId: string) {
+    sessions.toolsChanged(userId);
+  }
+
+  /** Turns the service's errors into responses. */
+  function attempt<T>(action: () => T): T {
+    try {
+      return action();
+    } catch (error) {
+      if (error instanceof SkillError) throw new HttpError(error.statusCode, error.message);
+      throw error;
+    }
+  }
+
+  app.get("/api/skills", async (request) => skills.list(requireUser(request).id));
+
+  app.get("/api/skills/catalog", async (request) => skills.catalog(requireUser(request).id));
+
+  app.post("/api/skills", async (request, reply) => {
+    const user = requireUser(request);
+    const input = parse(skillSchema, request.body);
+    const skill = attempt(() => skills.create(user.id, input));
+    audit(request, user.id, "skill_saved", skill.name);
+    skillsChanged(user.id);
+    return reply.code(201).send(skill);
+  });
+
+  app.put<ById>("/api/skills/:id", async (request) => {
+    const user = requireUser(request);
+    const input = parse(skillSchema, request.body);
+    const skill = attempt(() => skills.update(user.id, request.params.id, input));
+    audit(request, user.id, "skill_saved", skill.name);
+    skillsChanged(user.id);
+    return skill;
+  });
+
+  app.delete<ById>("/api/skills/:id", async (request, reply) => {
+    const user = requireUser(request);
+    const skill = skills.get(user.id, request.params.id);
+    if (!skill) throw new HttpError(404, "Skill not found");
+    skills.remove(user.id, skill.id);
+    audit(request, user.id, "skill_removed", skill.name);
+    skillsChanged(user.id);
+    return reply.code(204).send();
+  });
+
+  app.post<ById>("/api/skills/catalog/:id/add", async (request, reply) => {
+    const user = requireUser(request);
+    const skill = attempt(() => skills.add(user.id, request.params.id));
+    audit(request, user.id, "skill_saved", skill.name);
+    skillsChanged(user.id);
+    return reply.code(201).send(skill);
+  });
+
+  // Takes a shared skill out of the catalog; copies people already added are theirs.
+  app.post<ById>("/api/admin/skills/:id/unpublish", async (request, reply) => {
+    requireAdmin(request);
+    if (!skills.unpublish(request.params.id)) throw new HttpError(404, "Skill not found");
+    return reply.code(204).send();
+  });
+
+  const activityQuery = period.extend({
+    limit: z.coerce.number().int().min(1).max(1_000).default(200),
+  });
+
+  app.get("/api/activity", async (request) => {
+    const user = requireUser(request);
+    return monitoring.activity({ ...parse(activityQuery, request.query), userId: user.id });
+  });
+
+  app.get("/api/admin/activity", async (request) => {
+    requireAdmin(request);
+    return monitoring.activity(parse(activityQuery, request.query));
+  });
+
   app.get("/api/tokens", async (request) => tokens.list(requireUser(request).id));
 
   app.post("/api/tokens", async (request, reply) => {
     const user = requireUser(request);
     const { name } = parse(createTokenSchema, request.body);
+    audit(request, user.id, "token_created", name);
     return reply.code(201).send(tokens.create(user.id, name));
   });
 
@@ -418,6 +553,7 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
     const user = requireUser(request);
     if (!tokens.revoke(user.id, request.params.id)) throw new HttpError(404, "Token not found");
     sessions.closeToken(request.params.id);
+    audit(request, user.id, "token_revoked");
     return reply.code(204).send();
   });
 

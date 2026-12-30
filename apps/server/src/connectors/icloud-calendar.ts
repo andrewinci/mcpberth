@@ -155,6 +155,7 @@ const put = { "content-type": "text/calendar; charset=utf-8" };
 
 export const icloudCalendar: Connector = {
   id: "icloud-calendar",
+  category: "calendar",
   name: "iCloud Calendar",
   description: "List, create, change and delete events.",
   icon: "🗓️",

@@ -17,6 +17,7 @@ import { mcpRoutes } from "./routes/mcp.js";
 import { metricsRoutes } from "./routes/metrics.js";
 import { Installs } from "./services/installs.js";
 import { Monitoring } from "./services/monitoring.js";
+import { Skills } from "./services/skills.js";
 import { Tokens } from "./services/tokens.js";
 
 const publicDir = join(dirname(fileURLToPath(import.meta.url)), "public");
@@ -67,8 +68,10 @@ export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch
     installs: new Installs(db, new SecretBox(env.MCPBERTH_ENCRYPTION_KEY), options.fetch ?? fetch, {
       oauthClients: oauthClients(env),
       telegramApp: telegramApp(env),
+      allowedMcpHosts: env.CUSTOM_MCP_ALLOWED_HOSTS,
     }),
     tokens: new Tokens(db),
+    skills: new Skills(db),
     sessions,
     monitoring: new Monitoring(db, () => sessions.size),
   };

@@ -22,6 +22,7 @@ const due = (date?: string) => (date ? { due: `${date}T00:00:00.000Z` } : {});
 
 export const googleTasks: Connector = {
   id: "google-tasks",
+  category: "calendar",
   name: "Google Tasks",
   description: "List, add, complete and remove tasks.",
   icon: "✅",

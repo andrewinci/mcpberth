@@ -6,11 +6,13 @@ import { BrowserRouter, Link, Navigate, NavLink, Route, Routes } from "react-rou
 import { api, ApiError } from "./api";
 import { Button, cx, ErrorText, Loading } from "./components/ui";
 import "./index.css";
+import { Activity } from "./pages/Activity";
 import { Admin } from "./pages/Admin";
 import { Connectors } from "./pages/Connectors";
 import { Dashboard } from "./pages/Dashboard";
 import { InstallPage } from "./pages/InstallPage";
 import { Login } from "./pages/Login";
+import { Skills } from "./pages/Skills";
 import { Tokens } from "./pages/Tokens";
 
 function Shell({ me }: { me: Me }) {
@@ -21,7 +23,9 @@ function Shell({ me }: { me: Me }) {
   const links = [
     ["/", "Dashboard"],
     ["/connectors", "Connectors"],
+    ["/skills", "Skills"],
     ["/tokens", "Tokens"],
+    ["/activity", "Activity"],
     ...(me.isAdmin ? [["/admin", "Admin"]] : []),
   ] as [string, string][];
 
@@ -76,6 +80,8 @@ function Shell({ me }: { me: Me }) {
           <Route path="/connectors" element={<Connectors />} />
           <Route path="/catalog" element={<Navigate to="/connectors" replace />} />
           <Route path="/installs/:id" element={<InstallPage />} />
+          <Route path="/skills" element={<Skills me={me} />} />
+          <Route path="/activity" element={<Activity me={me} />} />
           <Route path="/tokens" element={<Tokens me={me} />} />
           <Route path="/usage" element={<Navigate to="/" replace />} />
           {me.isAdmin && <Route path="/admin" element={<Admin />} />}

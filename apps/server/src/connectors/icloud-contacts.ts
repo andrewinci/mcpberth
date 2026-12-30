@@ -46,6 +46,7 @@ const card = (id: string) => {
 
 export const icloudContacts: Connector = {
   id: "icloud-contacts",
+  category: "files",
   name: "iCloud Contacts",
   description: "Search contacts, read their details and add new ones.",
   icon: "📇",

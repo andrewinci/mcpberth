@@ -159,6 +159,20 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
   and `delete_contact` start off.
 - Tools may start switched off (`send_message`, `reply_permission`, `mark_read`).
 
+### 6.3 Catalog, custom MCP and skills
+- Connectors have a category: email, calendar & tasks, messaging, files & contacts, developer & custom.
+- **Custom MCP**: proxies the tools of a remote Streamable HTTP or SSE server, with an optional header.
+  Tools are fetched on save and Test and stored with the install; later additions start off. Redirects
+  and cloud metadata addresses are refused; `CUSTOM_MCP_ALLOWED_HOSTS` restricts hosts.
+- **Skills**: named Markdown instructions per user, exposed as a `skills__load` tool and as MCP
+  prompts. The catalog has built-in and user-shared skills; adding one copies it.
+
+### 6.4 Observability and audit
+- Each call records user, token, install, tool, outcome, duration, client name and version (as the
+  client reports them), user agent, IP, country (from a trusted Cloudflare proxy) and session.
+- Audit events record connections, rejected requests, sign-ins, and changes to tokens, installs and
+  skills. Arguments and results are never stored. Both are kept for 90 days.
+
 ## 7. MCP endpoint behaviour
 
 - Auth: `Authorization: Bearer mb_…`. Invalid/revoked → `401` with `WWW-Authenticate: Bearer`.
@@ -225,6 +239,10 @@ GET    /metrics                     Prometheus; bearer METRICS_TOKEN, 404 if uns
 GET    /api/tokens
 POST   /api/tokens                   { name } → { token } (plaintext once)
 DELETE /api/tokens/:id
+GET    /api/skills                   own skills; POST, PUT/DELETE /api/skills/:id
+GET    /api/skills/catalog           built-in and shared; POST /api/skills/catalog/:id/add
+GET    /api/activity?days=&limit=    own calls and events; /api/admin/activity for everyone
+POST   /api/admin/skills/:id/unpublish (admin)
 GET    /api/admin/users              (admin)
 GET    /auth/login, /auth/callback, /auth/methods
 POST   /auth/logout                 (X-Requested-With header)
@@ -249,6 +267,7 @@ GET    /healthz  (no auth)   GET /readyz (no auth)
 | `LOG_LEVEL` | no | default `info` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google OAuth client, both or neither; required for Google connectors |
 | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` | no | required for the Telegram account connector |
+| `CUSTOM_MCP_ALLOWED_HOSTS` | no | host names custom MCP servers may use |
 | `METRICS_TOKEN` | no | ≥16 chars; enables `/metrics` |
 
 Startup fails fast with a readable message if required vars are missing or malformed.

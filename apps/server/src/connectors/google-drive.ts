@@ -35,6 +35,7 @@ const filePath = (id: string) => `/files/${encodeURIComponent(id)}`;
 
 export const googleDrive: Connector = {
   id: "google-drive",
+  category: "files",
   name: "Google Drive",
   description: "Search and read files, and create new ones.",
   icon: "📁",

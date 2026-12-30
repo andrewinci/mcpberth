@@ -3,6 +3,7 @@ import { type Connector, defineTool } from "./types.js";
 
 export const echo: Connector = {
   id: "echo",
+  category: "developer",
   name: "Echo",
   description: "Returns whatever you send it. Useful for checking that your client is connected.",
   icon: "🔁",

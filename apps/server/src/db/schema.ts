@@ -1,4 +1,4 @@
-import type { ToolOutcome } from "@mcpberth/shared";
+import type { AuditType, ToolOutcome } from "@mcpberth/shared";
 import {
   index,
   integer,
@@ -38,6 +38,8 @@ export const installs = sqliteTable(
       .notNull(),
     // Disabled rather than enabled tools are stored, so that new tools start out on.
     disabledTools: text("disabled_tools", { mode: "json" }).$type<string[]>().notNull().default([]),
+    // Tools reported by the service itself, for connectors that discover them.
+    discovered: text("discovered", { mode: "json" }).$type<unknown[]>(),
     createdAt: integer("created_at").notNull(),
   },
   (t) => [index("installs_user").on(t.userId)],
@@ -99,10 +101,64 @@ export const toolCalls = sqliteTable(
     outcome: text("outcome").$type<ToolOutcome>().notNull(),
     error: text("error"),
     durationMs: integer("duration_ms").notNull(),
+    installId: text("install_id"),
+    installName: text("install_name"),
+    // Who and from where. The client name and version are what the client says about itself.
+    tokenId: text("token_id"),
+    tokenName: text("token_name"),
+    clientName: text("client_name"),
+    clientVersion: text("client_version"),
+    userAgent: text("user_agent"),
+    ip: text("ip"),
+    country: text("country"),
+    sessionId: text("session_id"),
     createdAt: integer("created_at").notNull(),
   },
   (t) => [
     index("tool_calls_user").on(t.userId, t.createdAt),
     index("tool_calls_created").on(t.createdAt),
   ],
+);
+
+/** Security-relevant things that are not tool calls. */
+export const auditEvents = sqliteTable(
+  "audit_events",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    // Null when nobody could be identified, such as a failed sign-in.
+    userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+    type: text("type").$type<AuditType>().notNull(),
+    detail: text("detail"),
+    tokenName: text("token_name"),
+    clientName: text("client_name"),
+    clientVersion: text("client_version"),
+    userAgent: text("user_agent"),
+    ip: text("ip"),
+    country: text("country"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    index("audit_events_user").on(t.userId, t.createdAt),
+    index("audit_events_created").on(t.createdAt),
+  ],
+);
+
+export const skills = sqliteTable(
+  "skills",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description").notNull(),
+    instructions: text("instructions").notNull(),
+    /** Listed in every user's catalog, to be copied. */
+    shared: integer("shared", { mode: "boolean" }).notNull().default(false),
+    /** The catalog skill this is a copy of. */
+    sourceId: text("source_id"),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [uniqueIndex("skills_user_name").on(t.userId, t.name)],
 );

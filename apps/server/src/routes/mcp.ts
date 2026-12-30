@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AppContext } from "../context.js";
 import { isUserAllowed } from "../env.js";
 import { createMcpServer } from "../mcp/aggregator.js";
+import { type Caller, callerOf, callers } from "../mcp/caller.js";
 import { RateLimiter } from "../mcp/rate-limit.js";
 
 function rpcError(reply: FastifyReply, status: number, message: string) {
@@ -14,11 +15,21 @@ function rpcError(reply: FastifyReply, status: number, message: string) {
 
 export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
   const limiter = new RateLimiter(ctx.env.RATE_LIMIT_PER_MINUTE);
+  // Bounds how much an attacker can write to the audit log.
+  const failedAttempts = new RateLimiter(10);
 
   function authenticate(request: FastifyRequest, reply: FastifyReply) {
     const token = /^Bearer (mb_[A-Za-z0-9]{32})$/i.exec(request.headers.authorization ?? "")?.[1];
     const auth = token ? ctx.tokens.authenticate(token) : undefined;
     if (!auth || !isUserAllowed(ctx.env, auth.user)) {
+      if (!failedAttempts.hit(request.ip)) {
+        ctx.monitoring.event({
+          type: "mcp_auth_failed",
+          userId: auth?.userId,
+          detail: token ? `Unknown token ${token.slice(0, 8)}…` : "No token",
+          ...callerOf(request, ctx.env.TRUST_PROXY),
+        });
+      }
       void rpcError(reply.header("www-authenticate", "Bearer"), 401, "Unauthorized");
       return undefined;
     }
@@ -27,13 +38,19 @@ export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
       void rpcError(reply.header("retry-after", retryAfter), 429, "Rate limit exceeded");
       return undefined;
     }
-    return auth;
+    const caller: Caller = {
+      ...callerOf(request, ctx.env.TRUST_PROXY),
+      tokenId: auth.tokenId,
+      tokenName: auth.tokenName,
+    };
+    return { userId: auth.userId, tokenId: auth.tokenId, caller };
   }
 
   const server = (userId: string) =>
     createMcpServer(userId, {
       installs: ctx.installs,
       monitoring: ctx.monitoring,
+      skills: ctx.skills,
       toolTimeoutMs: ctx.env.TOOL_TIMEOUT_MS,
       logError: (err, tool) => app.log.error({ err, tool }, "tool call failed"),
     });
@@ -58,7 +75,8 @@ export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
         const created: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({
           sessionIdGenerator: randomUUID,
           onsessioninitialized: (id) => {
-            ctx.sessions.add(id, { ...auth, server: mcp, transport: created });
+            const { userId, tokenId } = auth;
+            ctx.sessions.add(id, { userId, tokenId, server: mcp, transport: created });
           },
         });
         created.onclose = () => {
@@ -71,7 +89,9 @@ export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
       }
 
       reply.hijack();
-      await transport.handleRequest(request.raw, reply.raw, request.body);
+      await callers.run(auth.caller, () =>
+        transport.handleRequest(request.raw, reply.raw, request.body),
+      );
       return reply;
     },
   });
@@ -82,7 +102,8 @@ export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
     reply.hijack();
     const transport = new SSEServerTransport("/messages", reply.raw);
     const mcp = server(auth.userId);
-    ctx.sessions.add(transport.sessionId, { ...auth, server: mcp, transport });
+    const { userId, tokenId } = auth;
+    ctx.sessions.add(transport.sessionId, { userId, tokenId, server: mcp, transport });
     reply.raw.on("close", () => ctx.sessions.close(transport.sessionId));
     await mcp.connect(transport);
     return reply;
@@ -96,7 +117,10 @@ export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
       return rpcError(reply, 404, "Session not found");
     }
     reply.hijack();
-    await session.transport.handlePostMessage(request.raw, reply.raw, request.body);
+    const { transport } = session;
+    await callers.run(auth.caller, () =>
+      transport.handlePostMessage(request.raw, reply.raw, request.body),
+    );
     return reply;
   });
 }

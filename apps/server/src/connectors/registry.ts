@@ -1,5 +1,6 @@
 import type { CatalogEntry, ConfigField } from "@mcpberth/shared";
 import { z } from "zod";
+import { customMcp } from "./custom-mcp.js";
 import { echo } from "./echo.js";
 import { gmail } from "./gmail.js";
 import { googleCalendar } from "./google-calendar.js";
@@ -24,6 +25,7 @@ export const connectors: ReadonlyMap<string, Connector> = new Map(
     icloudCalendar,
     icloudContacts,
     opencode,
+    customMcp,
     telegram,
     telegramAccount,
     whatsapp,
@@ -96,6 +98,7 @@ export function catalogEntry(
     name: connector.name,
     description: connector.description,
     icon: connector.icon,
+    category: connector.category,
     docsUrl: connector.docsUrl,
     highlights: connector.highlights,
     signIn: Boolean(connector.signIn),

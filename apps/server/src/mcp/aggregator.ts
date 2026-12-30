@@ -3,20 +3,25 @@ import {
   CallToolRequestSchema,
   type CallToolResult,
   ErrorCode,
+  GetPromptRequestSchema,
+  ListPromptsRequestSchema,
   ListToolsRequestSchema,
   McpError,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { ToolOutcome } from "@mcpberth/shared";
 import { z } from "zod";
-import { ConnectorError, FileResult } from "../connectors/types.js";
+import { ConnectorError, FileResult, McpResult } from "../connectors/types.js";
 import type { Installs } from "../services/installs.js";
 import type { Monitoring } from "../services/monitoring.js";
+import type { Skills } from "../services/skills.js";
+import { callers } from "./caller.js";
 import { version } from "../version.js";
 
 export interface AggregatorOptions {
   installs: Installs;
   monitoring: Monitoring;
+  skills: Skills;
   toolTimeoutMs: number;
   logError: (error: unknown, tool: string) => void;
 }
@@ -59,7 +64,14 @@ export function toolName(slug: string, tool: string): string {
 function userTools(installs: Installs, userId: string, signal: AbortSignal) {
   const tools = new Map<
     string,
-    { meta: Tool; connectorId: string; tool: string; run: (args: unknown) => Promise<Outcome> }
+    {
+      meta: Tool;
+      connectorId: string;
+      tool: string;
+      installId?: string;
+      installName?: string;
+      run: (args: unknown) => Promise<Outcome>;
+    }
   >();
   for (const { row, connector, slug } of installs.active(userId)) {
     for (const tool of connector.tools(installs.context(row, signal))) {
@@ -68,11 +80,14 @@ function userTools(installs: Installs, userId: string, signal: AbortSignal) {
       const name = toolName(slug, tool.name);
       tools.set(name, {
         connectorId: connector.id,
+        installId: row.id,
+        installName: row.displayName,
         tool: tool.name,
         meta: {
           name,
           description: `[${row.displayName}] ${tool.description}`,
-          inputSchema: z.toJSONSchema(tool.input, { io: "input" }) as Tool["inputSchema"],
+          inputSchema: (tool.inputSchema ??
+            z.toJSONSchema(tool.input, { io: "input" })) as Tool["inputSchema"],
         },
         run: async (args) => {
           const parsed = tool.input.safeParse(args ?? {});
@@ -80,6 +95,15 @@ function userTools(installs: Installs, userId: string, signal: AbortSignal) {
             return failure("invalid_input", `Invalid input:\n${z.prettifyError(parsed.error)}`);
           }
           const result = await tool.handler(parsed.data as never);
+          if (result instanceof McpResult) {
+            const { isError, content } = result.result;
+            const first = content?.[0];
+            return {
+              result: result.result,
+              outcome: isError ? "error" : "success",
+              ...(isError && first?.type === "text" && { error: first.text }),
+            };
+          }
           if (result instanceof FileResult) {
             return { result: { content: fileContent(result) }, outcome: "success" };
           }
@@ -98,17 +122,111 @@ export function listToolSummaries(installs: Installs, userId: string) {
   );
 }
 
+const SKILL_TOOL = "skills__load";
+
+/** One tool for all skills: the model sees what each is for, and loads the one it needs. */
+function skillTool(skills: Skills, userId: string): Tool | undefined {
+  const own = skills.list(userId);
+  if (own.length === 0) return undefined;
+  const index = own.map((skill) => `- ${skill.name}: ${skill.description}`).join("\n");
+  return {
+    name: SKILL_TOOL,
+    description: `Load the instructions of one of the user's skills, then follow them. Use it when the request matches a skill:\n${index}`,
+    inputSchema: {
+      type: "object",
+      properties: { name: { type: "string", enum: own.map((skill) => skill.name) } },
+      required: ["name"],
+    },
+  };
+}
+
 export function createMcpServer(userId: string, options: AggregatorOptions): Server {
   const server = new Server(
     { name: "mcpberth", version },
-    { capabilities: { tools: { listChanged: true } } },
+    { capabilities: { tools: { listChanged: true }, prompts: { listChanged: true } } },
   );
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: listToolSummaries(options.installs, userId),
+  /** Who is calling, as far as the client and the request tell. */
+  const who = () => {
+    const client = server.getClientVersion();
+    return {
+      ...callers.getStore(),
+      clientName: client?.name.slice(0, 100),
+      clientVersion: client?.version.slice(0, 50),
+    };
+  };
+
+  server.oninitialized = () => {
+    try {
+      options.monitoring.event({ userId, type: "mcp_connected", ...who() });
+    } catch (error) {
+      options.logError(error, "initialize");
+    }
+  };
+
+  const record = (
+    call: { connectorId: string; tool: string; installId?: string; installName?: string },
+    name: string,
+    done: { outcome: ToolOutcome; error?: string },
+    durationMs: number,
+    sessionId: string | undefined,
+  ) => {
+    try {
+      options.monitoring.record({
+        ...who(),
+        userId,
+        connectorId: call.connectorId,
+        tool: call.tool,
+        installId: call.installId,
+        installName: call.installName,
+        sessionId,
+        name,
+        outcome: done.outcome,
+        error: done.error,
+        durationMs,
+      });
+    } catch (error) {
+      // Monitoring must never fail a call that already happened.
+      options.logError(error, name);
+    }
+  };
+
+  const loadSkill = (wanted: unknown, called: string, sessionId: string | undefined) => {
+    const skill = options.skills.list(userId).find((s) => s.name === wanted);
+    if (!skill) return undefined;
+    const call = { connectorId: "skills", tool: skill.name, installName: "Skills" };
+    record(call, called, { outcome: "success" }, 0, sessionId);
+    return skill;
+  };
+
+  server.setRequestHandler(ListToolsRequestSchema, async () => {
+    const skills = skillTool(options.skills, userId);
+    const tools = listToolSummaries(options.installs, userId);
+    return { tools: skills ? [...tools, skills] : tools };
+  });
+
+  server.setRequestHandler(ListPromptsRequestSchema, async () => ({
+    prompts: options.skills.list(userId).map((skill) => ({
+      name: skill.name,
+      description: skill.description,
+    })),
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
+  server.setRequestHandler(GetPromptRequestSchema, async ({ params }, extra) => {
+    const skill = loadSkill(params.name, `prompt:${params.name}`, extra.sessionId);
+    if (!skill) throw new McpError(ErrorCode.InvalidParams, `Unknown prompt: ${params.name}`);
+    return {
+      description: skill.description,
+      messages: [{ role: "user", content: { type: "text", text: skill.instructions } }],
+    };
+  });
+
+  server.setRequestHandler(CallToolRequestSchema, async ({ params }, extra) => {
+    if (params.name === SKILL_TOOL) {
+      const skill = loadSkill(params.arguments?.name, SKILL_TOOL, extra.sessionId);
+      if (!skill) return failure("invalid_input", "No such skill").result;
+      return { content: [{ type: "text", text: skill.instructions }] };
+    }
     const controller = new AbortController();
     const tool = userTools(options.installs, userId, controller.signal).get(params.name);
     if (!tool) throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${params.name}`);
@@ -135,20 +253,8 @@ export function createMcpServer(userId: string, options: AggregatorOptions): Ser
       clearTimeout(timer);
     }
 
-    try {
-      options.monitoring.record({
-        userId,
-        connectorId: tool.connectorId,
-        tool: tool.tool,
-        name: params.name,
-        outcome: done.outcome,
-        error: done.error,
-        durationMs: Math.round(performance.now() - started),
-      });
-    } catch (error) {
-      // Monitoring must never fail a call that already happened.
-      options.logError(error, params.name);
-    }
+    const elapsed = Math.round(performance.now() - started);
+    record(tool, params.name, done, elapsed, extra.sessionId);
     return done.result;
   });
 

@@ -92,6 +92,7 @@ const sessionPath = (id: string) => `/api/session/${encodeURIComponent(id)}`;
 
 export const opencode: Connector = {
   id: "opencode",
+  category: "developer",
   name: "OpenCode",
   description: "Start coding agent sessions on an OpenCode server, send prompts and read replies.",
   icon: "🧑‍💻",

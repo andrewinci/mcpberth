@@ -75,6 +75,7 @@ const chatId = z
 
 export const telegram: Connector = {
   id: "telegram",
+  category: "messaging",
   name: "Telegram bot",
   highlights: [
     "Acts as a bot, not as you",

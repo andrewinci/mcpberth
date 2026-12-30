@@ -89,6 +89,7 @@ export function freeSlots(
 
 export const googleCalendar: Connector = {
   id: "google-calendar",
+  category: "calendar",
   name: "Google Calendar",
   description: "List, search, create and update events, and find free time.",
   icon: "📅",

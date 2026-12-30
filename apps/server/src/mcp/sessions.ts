@@ -54,7 +54,9 @@ export class Sessions {
 
   toolsChanged(userId: string) {
     for (const session of this.sessions.values()) {
-      if (session.userId === userId) void session.server.sendToolListChanged().catch(() => {});
+      if (session.userId !== userId) continue;
+      void session.server.sendToolListChanged().catch(() => {});
+      void session.server.sendPromptListChanged().catch(() => {});
     }
   }
 }

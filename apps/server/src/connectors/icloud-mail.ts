@@ -103,6 +103,7 @@ async function compose(ctx: InstallContext, email: Email) {
 
 export const icloudMail: Connector = {
   id: "icloud-mail",
+  category: "email",
   name: "iCloud Mail",
   description: "Search and read mail, organise it, draft and send messages.",
   icon: "📬",

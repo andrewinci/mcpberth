@@ -111,6 +111,7 @@ async function outgoing(ctx: InstallContext, email: Email) {
 
 export const gmail: Connector = {
   id: "gmail",
+  category: "email",
   name: "Gmail",
   description: "Search and read mail, write drafts, send and label messages.",
   icon: "✉️",

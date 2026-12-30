@@ -53,6 +53,7 @@ docker run -d --env-file .env -p 8080:8080 -v mcpberth-data:/data \
 | `RATE_LIMIT_PER_MINUTE`                               | `120`   | MCP requests per token         |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`            |         | Required for Google connectors |
 | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`                |         | For Telegram (your account)    |
+| `CUSTOM_MCP_ALLOWED_HOSTS`                            |         | Limits custom MCP servers      |
 | `METRICS_TOKEN`                                       |         | Enables `/metrics`             |
 | `TOOL_TIMEOUT_MS`                                     | `30000` | Per tool call                  |
 
@@ -60,9 +61,14 @@ Releases: push a `vX.Y.Z` tag to publish a versioned image.
 
 ## Monitoring
 
-The **Dashboard** shows each user their calls, failures and latency per tool, with recent error
-messages. Admins also see totals across users. Call history is kept for 30 days; arguments and
-results are never stored.
+The **Dashboard** charts each user's calls over time, by connector, client and tool, and shows where
+calls come from. The **Activity** page is the audit log: who called what, when, with which token, from
+which client, device and address, along with sign-ins, rejected requests and changes. Admins can see
+all users. History is kept for 90 days; arguments and results are never stored.
+
+The client name and version are what each client says about itself, and MCP does not reveal the model.
+To tell devices apart, give each one its own token. Behind a reverse proxy, set `TRUST_PROXY`, or
+every call appears to come from the proxy.
 
 For Prometheus, set `METRICS_TOKEN` (at least 16 characters) to enable `/metrics`:
 
@@ -78,6 +84,11 @@ scrape_configs:
 It exports `mcpberth_tool_calls_total{connector,tool,outcome}`,
 `mcpberth_tool_call_duration_seconds`, `mcpberth_mcp_sessions` and Node process metrics. If you
 expose mcpberth publicly, keep `/metrics` behind your access proxy.
+
+## Skills and custom MCP servers
+
+Add reusable instructions for your assistant ([skills](docs/skills.md)), and expose other MCP servers
+through the same endpoint ([custom MCP servers](docs/custom-mcp.md)).
 
 ## Expose it with Cloudflare Tunnel
 

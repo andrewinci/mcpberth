@@ -63,6 +63,11 @@ export class Tokens {
     if (!found.token.lastUsedAt || now - found.token.lastUsedAt >= 60_000) {
       this.db.update(tokens).set({ lastUsedAt: now }).where(eq(tokens.id, found.token.id)).run();
     }
-    return { tokenId: found.token.id, userId: found.token.userId, user: found.user };
+    return {
+      tokenId: found.token.id,
+      tokenName: found.token.name,
+      userId: found.token.userId,
+      user: found.user,
+    };
   }
 }
