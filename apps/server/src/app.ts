@@ -11,6 +11,7 @@ import { SecretBox, sha256 } from "./crypto.js";
 import type { Db } from "./db/index.js";
 import { type Env, isUserAllowed, oauthClients, telegramApp } from "./env.js";
 import { Sessions } from "./mcp/sessions.js";
+import { EgressPolicy } from "./net/egress.js";
 import { apiRoutes } from "./routes/api.js";
 import { authRoutes } from "./routes/auth.js";
 import { mcpRoutes } from "./routes/mcp.js";
@@ -68,7 +69,7 @@ export async function buildApp(env: Env, db: Db, options: { fetch?: typeof fetch
     installs: new Installs(db, new SecretBox(env.MCPBERTH_ENCRYPTION_KEY), options.fetch ?? fetch, {
       oauthClients: oauthClients(env),
       telegramApp: telegramApp(env),
-      allowedMcpHosts: env.CUSTOM_MCP_ALLOWED_HOSTS,
+      egress: new EgressPolicy(env.OUTBOUND_ALLOWED_HOSTS),
     }),
     tokens: new Tokens(db),
     skills: new Skills(db),

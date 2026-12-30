@@ -163,7 +163,7 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 - Connectors have a category: email, calendar & tasks, messaging, files & contacts, developer & custom.
 - **Custom MCP**: proxies the tools of a remote Streamable HTTP or SSE server, with an optional header.
   Tools are fetched on save and Test and stored with the install; later additions start off. Redirects
-  and cloud metadata addresses are refused; `CUSTOM_MCP_ALLOWED_HOSTS` restricts hosts.
+  and servers must be in `OUTBOUND_ALLOWED_HOSTS`.
 - **Skills**: named Markdown instructions per user, exposed as a `skills__load` tool and as MCP
   prompts. The catalog has built-in and user-shared skills; adding one copies it.
 
@@ -267,7 +267,7 @@ GET    /healthz  (no auth)   GET /readyz (no auth)
 | `LOG_LEVEL` | no | default `info` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google OAuth client, both or neither; required for Google connectors |
 | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` | no | required for the Telegram account connector |
-| `CUSTOM_MCP_ALLOWED_HOSTS` | no | host names custom MCP servers may use |
+| `OUTBOUND_ALLOWED_HOSTS` | no | `host:port` list; every outbound connection must match, none by default |
 | `METRICS_TOKEN` | no | ≥16 chars; enables `/metrics` |
 
 Startup fails fast with a readable message if required vars are missing or malformed.

@@ -7,6 +7,7 @@ import type {
   SignInStep,
 } from "@mcpberth/shared";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { EgressPolicy } from "../net/egress.js";
 import type { z } from "zod";
 
 export type { SignInResult, SignInStep };
@@ -26,7 +27,7 @@ export interface OAuthClient {
 export interface ConnectorSettings {
   telegramApp?: TelegramApp;
   oauthClients: Record<string, OAuthClient>;
-  allowedMcpHosts?: string[];
+  egress?: EgressPolicy;
 }
 
 export interface InstallContext {
@@ -40,8 +41,8 @@ export interface InstallContext {
   setSecret(key: string, value: string | null): void;
   /** What `discover()` last returned. */
   discovered?: unknown;
-  /** Hosts custom MCP servers may be on; empty allows any. */
-  allowedMcpHosts?: string[];
+  /** Explains, before connecting, that a URL the user chose is not allowed. */
+  checkOutbound?(url: string): void;
   /** Keys of the secrets stored for this install. */
   listSecrets(): string[];
   fetch: typeof fetch;

@@ -17,6 +17,7 @@ const serverUrl = z
 function server(ctx: InstallContext): string {
   const url = serverUrl.safeParse(ctx.config.server_url);
   if (!url.success) throw new ConnectorError("Set a valid OpenCode server URL in mcpberth.");
+  ctx.checkOutbound?.(url.data);
   return url.data.replace(/\/+$/, "");
 }
 

@@ -24,6 +24,5 @@ results reach your assistant, where they could try to make it act. Only add serv
 
 ## For operators
 
-Any signed-in user can point this connector at any address mcpberth can reach, including hosts on your
-private network. Set `CUSTOM_MCP_ALLOWED_HOSTS` to a comma-separated list of host names to limit it.
-Cloud metadata addresses are always refused.
+Only servers listed in `OUTBOUND_ALLOWED_HOSTS` can be reached. See
+[outbound connections](outbound.md).

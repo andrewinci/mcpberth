@@ -15,8 +15,6 @@ import {
 const MAX_TOOLS = 200;
 const MAX_SCHEMA = 20_000;
 
-/** Cloud metadata services, which hand out credentials to anyone who can reach them. */
-const BLOCKED_HOSTS = /^(169\.254\.|\[fe80:|\[fd00:ec2:|metadata\.google\.internal$)/i;
 
 const serverUrl = z
   .url({ protocol: /^https?$/, error: "Must be an http or https URL" })
@@ -38,10 +36,7 @@ function target(ctx: InstallContext): URL {
   const parsed = serverUrl.safeParse(ctx.config.url);
   if (!parsed.success) throw new ConnectorError("Set a valid MCP server URL.");
   const url = new URL(parsed.data);
-  const allowed = ctx.allowedMcpHosts ?? [];
-  if (BLOCKED_HOSTS.test(url.hostname) || (allowed.length && !allowed.includes(url.hostname))) {
-    throw new ConnectorError(`This server does not allow connecting to ${url.hostname}.`);
-  }
+  ctx.checkOutbound?.(url.href);
   return url;
 }
 

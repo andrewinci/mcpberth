@@ -1,0 +1,102 @@
+# Every outbound connection mcpberth may make. This one list sets both OUTBOUND_ALLOWED_HOSTS, which
+# the app enforces, and the NetworkPolicy, which the cluster enforces. Empty allows nothing.
+#
+# Each entry has `host` (name, *.domain, address or CIDR) and `port`. For the NetworkPolicy, a host
+# inside your network also needs to say where it is, with one of:
+#   cidrs: [192.168.1.5/32]
+#   pod: {namespace: ai, labels: {app.kubernetes.io/name: opencode}}
+# See docs/outbound.md for the entries each connector needs.
+allowedHosts: []
+#  - {host: myteam.cloudflareaccess.com, port: 443} # your OIDC_ISSUER
+#  - {host: api.telegram.org, port: 443}
+
+networkPolicy:
+  enabled: true
+  # kubernetes: a standard NetworkPolicy. It cannot match host names, so for public hosts it allows
+  #   the port to public addresses only; the app enforces the names.
+  # cilium: a CiliumNetworkPolicy, which enforces the names as well.
+  type: kubernetes
+  # Excluded from "public addresses" in the kubernetes type.
+  privateCidrs:
+    - 0.0.0.0/8
+    - 10.0.0.0/8
+    - 100.64.0.0/10
+    - 127.0.0.0/8
+    - 169.254.0.0/16
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+  privateCidrs6: ["::1/128", "fc00::/7", "fe80::/10"]
+  dns:
+    namespace: kube-system
+    labels:
+      k8s-app: kube-dns
+
+# Everything below is passed to the bjw-s common library:
+# https://bjw-s-labs.github.io/helm-charts/docs/common-library/
+defaultPodOptions:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile: {type: RuntimeDefault}
+
+controllers:
+  main:
+    # SQLite allows a single instance.
+    replicas: 1
+    strategy: Recreate
+    containers:
+      app:
+        image:
+          repository: ghcr.io/andrewinci/mcpberth
+          tag: latest
+          pullPolicy: Always
+        env:
+          BASE_URL: http://localhost:8080
+        # Provide MCPBERTH_ENCRYPTION_KEY, SESSION_SECRET and login settings from a Secret:
+        # envFrom:
+        #   - secretRef: {name: mcpberth}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        probes:
+          startup:
+            enabled: true
+            custom: true
+            spec: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5, failureThreshold: 60}
+          liveness:
+            enabled: true
+            custom: true
+            spec: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 20}
+          readiness:
+            enabled: true
+            custom: true
+            spec: {httpGet: {path: /readyz, port: 8080}, periodSeconds: 10}
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {memory: 512Mi}
+
+service:
+  main:
+    controller: main
+    ports:
+      http: {port: 8080}
+
+persistence:
+  data:
+    type: persistentVolumeClaim
+    accessMode: ReadWriteOnce
+    size: 1Gi
+    advancedMounts:
+      main:
+        app: [{path: /data}]
+  tmp:
+    type: emptyDir
+    advancedMounts:
+      main:
+        app: [{path: /tmp}]

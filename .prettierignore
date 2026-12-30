@@ -2,3 +2,4 @@ dist
 drizzle
 pnpm-lock.yaml
 docs/SPEC.md
+charts/mcpberth/templates
