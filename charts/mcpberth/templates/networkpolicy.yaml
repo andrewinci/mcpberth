@@ -5,12 +5,26 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ .Release.Name }}-outbound
+  name: {{ .Release.Name }}-network
   namespace: {{ .Release.Namespace }}
 spec:
   podSelector:
     matchLabels: {{- toYaml $selector | nindent 6 }}
-  policyTypes: [Egress]
+  policyTypes: [Ingress, Egress]
+  {{- if $np.ingressFrom }}
+  ingress:
+    - from:
+        {{- range $np.ingressFrom }}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ required "ingressFrom entries need a namespace" .namespace }}}
+          {{- with .labels }}
+          podSelector:
+            matchLabels: {{- toYaml . | nindent 14 }}
+          {{- end }}
+        {{- end }}
+      ports:
+        - {port: {{ $np.port }}, protocol: TCP}
+  {{- end }}
   egress:
     - to:
         - namespaceSelector:
@@ -55,7 +69,7 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: {{ .Release.Name }}-outbound
+  name: {{ .Release.Name }}-network
   namespace: {{ .Release.Namespace }}
 spec:
   endpointSelector:
@@ -63,6 +77,20 @@ spec:
   # Keeps everything not listed closed even when the list is empty.
   enableDefaultDeny:
     egress: true
+    ingress: true
+  {{- if $np.ingressFrom }}
+  ingress:
+    - fromEndpoints:
+        {{- range $np.ingressFrom }}
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: {{ required "ingressFrom entries need a namespace" .namespace }}
+            {{- range $key, $value := .labels }}
+            k8s:{{ $key }}: {{ $value | quote }}
+            {{- end }}
+        {{- end }}
+      toPorts:
+        - ports: [{port: {{ $np.port | toString | quote }}, protocol: TCP}]
+  {{- end }}
   egress:
     - toEndpoints:
         - matchLabels:

@@ -14,6 +14,10 @@ export const updateInstallSchema = z.object({
 });
 
 export const createTokenSchema = z.object({
+  /** Null never expires. */
+  expiresInDays: z
+    .union([z.literal(30), z.literal(90), z.literal(365), z.null()])
+    .default(90),
   name: z.string().trim().min(1).max(60),
 });
 
@@ -102,6 +106,7 @@ export interface Token {
   prefix: string;
   createdAt: number;
   lastUsedAt: number | null;
+  expiresAt: number | null;
 }
 
 export interface CreatedToken extends Token {

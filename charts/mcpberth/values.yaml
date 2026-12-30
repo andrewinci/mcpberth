@@ -30,6 +30,13 @@ networkPolicy:
     namespace: kube-system
     labels:
       k8s-app: kube-dns
+  # Who may connect to mcpberth. Each entry is a namespace, optionally narrowed by pod labels:
+  #   {namespace: monitoring, labels: {app.kubernetes.io/name: prometheus}}
+  # An empty list lets nothing in.
+  ingressFrom:
+    - {namespace: traefik}
+    - {namespace: cloudflared}
+  port: 8080
 
 # Everything below is passed to the bjw-s common library:
 # https://bjw-s-labs.github.io/helm-charts/docs/common-library/
@@ -53,8 +60,9 @@ controllers:
       app:
         image:
           repository: ghcr.io/andrewinci/mcpberth
-          tag: latest
-          pullPolicy: Always
+          # A fixed release, so that a push to main cannot reach your cluster on a restart.
+          tag: v0.2.0
+          pullPolicy: IfNotPresent
         env:
           BASE_URL: http://localhost:8080
         # Provide MCPBERTH_ENCRYPTION_KEY, SESSION_SECRET and login settings from a Secret:

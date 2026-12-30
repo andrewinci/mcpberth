@@ -1,0 +1,29 @@
+name: Prepare
+on:
+  push:
+    branches: [feat/egress]
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @mcpberth/server db:generate
+      - run: pnpm format
+      - run: git add -A -N && git diff --binary > /tmp/fix.patch
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fix
+          path: /tmp/fix.patch
+      - run: pnpm typecheck
+      - run: pnpm lint
+        if: ${{ !cancelled() }}
+      - run: pnpm test
+        if: ${{ !cancelled() }}
+      - run: pnpm build
+        if: ${{ !cancelled() }}

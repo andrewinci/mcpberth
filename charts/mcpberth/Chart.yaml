@@ -3,7 +3,7 @@ name: mcpberth
 description: Self-hosted multi-user MCP proxy, with outbound connections limited to a list you choose.
 type: application
 version: 0.1.0
-appVersion: latest
+appVersion: "0.2.0"
 dependencies:
   - name: common
     repository: https://bjw-s-labs.github.io/helm-charts

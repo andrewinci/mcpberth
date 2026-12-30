@@ -43,3 +43,13 @@ A standard NetworkPolicy cannot match names. With `kubernetes`, a public name op
 public address at the network level, and the app alone decides which names are allowed. k3s with its
 built-in network policy controller is in this group. A network policy also needs a network plugin
 that enforces it.
+
+## Incoming traffic
+
+Only the namespaces in `networkPolicy.ingressFrom` may connect, by default `traefik` and
+`cloudflared`. Add anything else that calls mcpberth, such as a dashboard's health check, Prometheus
+or in-cluster clients.
+
+## Upgrades
+
+The chart runs a fixed image version. To upgrade, change `controllers.main.containers.app.image.tag`.

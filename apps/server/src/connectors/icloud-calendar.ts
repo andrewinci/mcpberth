@@ -266,6 +266,7 @@ export const icloudCalendar: Connector = {
     }),
     defineTool({
       name: "delete_event",
+      defaultDisabled: true,
       description: "Delete an event, including all repeats of a repeating one",
       input: z.object({ eventId }),
       handler: async (input) => {

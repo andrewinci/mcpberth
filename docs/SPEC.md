@@ -91,6 +91,8 @@ mcpberth/
 | `sessions` | handled by signed/encrypted cookie; no table in v1 |
 
 Tokens look like `mb_<32 random base62 chars>`. Only the hash is stored; the plaintext is shown once.
+Tokens expire after 90 days unless another lifetime is chosen. `POST /auth/logout-all` ends all of a
+user's web sessions.
 
 ## 6. Connector model
 
@@ -157,7 +159,7 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 - **Apple iCloud** (Mail over IMAP/SMTP, Calendar over CalDAV, Contacts over CardDAV): per-user address
   and app-specific password, no operator setup. Requests only go to `icloud.com` hosts. `send_message`
   and `delete_contact` start off.
-- Tools may start switched off (`send_message`, `reply_permission`, `mark_read`).
+- Sending, deleting and prompting an OpenCode agent start switched off.
 
 ### 6.3 Catalog, custom MCP and skills
 - Connectors have a category: email, calendar & tasks, messaging, files & contacts, developer & custom.

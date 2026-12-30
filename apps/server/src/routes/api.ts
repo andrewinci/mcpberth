@@ -544,9 +544,9 @@ export function apiRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.post("/api/tokens", async (request, reply) => {
     const user = requireUser(request);
-    const { name } = parse(createTokenSchema, request.body);
+    const { name, expiresInDays } = parse(createTokenSchema, request.body);
     audit(request, user.id, "token_created", name);
-    return reply.code(201).send(tokens.create(user.id, name));
+    return reply.code(201).send(tokens.create(user.id, name, expiresInDays));
   });
 
   app.delete<ById>("/api/tokens/:id", async (request, reply) => {

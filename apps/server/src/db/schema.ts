@@ -19,6 +19,8 @@ export const users = sqliteTable(
     isAdmin: integer("is_admin", { mode: "boolean" }).notNull(),
     createdAt: integer("created_at").notNull(),
     lastLoginAt: integer("last_login_at").notNull(),
+    /** Sessions signed in under an earlier value are no longer accepted. */
+    sessionEpoch: integer("session_epoch").notNull().default(0),
   },
   (t) => [uniqueIndex("users_identity").on(t.oidcIssuer, t.oidcSubject)],
 );
@@ -70,6 +72,8 @@ export const tokens = sqliteTable(
     lastUsedAt: integer("last_used_at"),
     createdAt: integer("created_at").notNull(),
     revokedAt: integer("revoked_at"),
+    /** Null never expires. */
+    expiresAt: integer("expires_at"),
   },
   (t) => [index("tokens_user").on(t.userId)],
 );

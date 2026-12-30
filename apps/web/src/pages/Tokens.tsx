@@ -18,14 +18,23 @@ import {
 export function Tokens({ me }: { me: Me }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
+  const [expiry, setExpiry] = useState("90");
   const tokens = useQuery({ queryKey: ["tokens"], queryFn: () => api<Token[]>("/api/tokens") });
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["tokens"] });
   const create = useMutation({
-    mutationFn: () => api<CreatedToken>("/api/tokens", "POST", { name }),
+    mutationFn: () =>
+      api<CreatedToken>("/api/tokens", "POST", {
+        name,
+        expiresInDays: expiry === "never" ? null : Number(expiry),
+      }),
     onSuccess: () => {
       setName("");
       return invalidate();
     },
+  });
+  const signOutAll = useMutation({
+    mutationFn: () => api("/auth/logout-all", "POST"),
+    onSuccess: () => window.location.assign("/"),
   });
   const revoke = useMutation({
     mutationFn: (id: string) => api(`/api/tokens/${id}`, "DELETE"),
@@ -53,6 +62,17 @@ export function Tokens({ me }: { me: Me }) {
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
+          <select
+            aria-label="Expires"
+            className="min-h-10 rounded-md border border-neutral-300 bg-white px-2 text-base sm:min-h-9 sm:text-sm dark:border-neutral-700 dark:bg-neutral-900"
+            value={expiry}
+            onChange={(e) => setExpiry(e.target.value)}
+          >
+            <option value="30">30 days</option>
+            <option value="90">90 days</option>
+            <option value="365">1 year</option>
+            <option value="never">Never expires</option>
+          </select>
           <Button type="submit" className="sm:shrink-0" disabled={create.isPending}>
             Create
           </Button>
@@ -83,6 +103,12 @@ export function Tokens({ me }: { me: Me }) {
                 <p className="text-xs text-neutral-500">
                   Created {new Date(token.createdAt).toLocaleDateString()} · last used{" "}
                   {token.lastUsedAt ? new Date(token.lastUsedAt).toLocaleString() : "never"}
+                  {" · "}
+                  {!token.expiresAt
+                    ? "never expires"
+                    : token.expiresAt <= Date.now()
+                      ? "expired"
+                      : `expires ${new Date(token.expiresAt).toLocaleDateString()}`}
                 </p>
               </div>
               <Button
@@ -96,6 +122,19 @@ export function Tokens({ me }: { me: Me }) {
             </li>
           ))}
         </ul>
+      </Card>
+      <Card
+        title="Web sessions"
+        description="Sign out of this page on every browser and device. Tokens keep working."
+      >
+        <ErrorText error={signOutAll.error} />
+        <Button
+          variant="danger"
+          disabled={signOutAll.isPending}
+          onClick={() => confirm("Sign out everywhere?") && signOutAll.mutate()}
+        >
+          Sign out everywhere
+        </Button>
       </Card>
     </>
   );
