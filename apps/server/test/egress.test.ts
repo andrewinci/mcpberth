@@ -91,10 +91,7 @@ describe("guard", () => {
 
   it("lets listed targets through, by name as well", async () => {
     const port = await listen();
-    restore = guardOutbound(
-      new EgressPolicy([`127.0.0.1:${port}`, `localhost:${port}`]),
-      () => {},
-    );
+    restore = guardOutbound(new EgressPolicy([`127.0.0.1:${port}`, `localhost:${port}`]), () => {});
     expect(await (await fetch(`http://127.0.0.1:${port}/`)).text()).toBe("ok");
     expect(await failure(net.connect(port, "127.0.0.1"))).toBe("connected");
     expect(await failure(net.connect({ port, host: "localhost", family: 4 }))).toBe("connected");

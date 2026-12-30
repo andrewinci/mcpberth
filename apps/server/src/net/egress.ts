@@ -79,7 +79,11 @@ type Lookup = typeof dns.lookup;
 
 /** An allowed name must still not resolve to a metadata address. */
 function guardedLookup(lookup: Lookup): Lookup {
-  return ((hostname: string, options: dns.LookupOptions, callback: (...args: unknown[]) => void) => {
+  return ((
+    hostname: string,
+    options: dns.LookupOptions,
+    callback: (...args: unknown[]) => void,
+  ) => {
     lookup(hostname, options, (error, address, type) => {
       const found = Array.isArray(address) ? address.map((a) => a.address) : [address];
       if (!error && found.some((a) => a && isLinkLocal(a))) {

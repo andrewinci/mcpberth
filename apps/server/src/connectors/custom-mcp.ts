@@ -15,7 +15,6 @@ import {
 const MAX_TOOLS = 200;
 const MAX_SCHEMA = 20_000;
 
-
 const serverUrl = z
   .url({ protocol: /^https?$/, error: "Must be an http or https URL" })
   .refine((value) => {

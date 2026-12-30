@@ -21,10 +21,10 @@ controllers:
         env:
           BASE_URL: https://mcp.example.com
         envFrom:
-          - secretRef: {name: mcpberth}
+          - secretRef: { name: mcpberth }
 
 allowedHosts:
-  - {host: api.telegram.org, port: 443}
+  - { host: api.telegram.org, port: 443 }
 ```
 
 `allowedHosts` is the only place to list outbound destinations. The chart turns it into both
@@ -33,10 +33,10 @@ yourself. See [outbound connections](../../docs/outbound.md).
 
 ## What the network policy enforces
 
-| `networkPolicy.type` | Host names           | Private networks                  |
-| -------------------- | -------------------- | --------------------------------- |
-| `kubernetes`         | Enforced by the app  | Only listed addresses and pods    |
-| `cilium`             | Enforced by both     | Only listed addresses and pods    |
+| `networkPolicy.type` | Host names          | Private networks               |
+| -------------------- | ------------------- | ------------------------------ |
+| `kubernetes`         | Enforced by the app | Only listed addresses and pods |
+| `cilium`             | Enforced by both    | Only listed addresses and pods |
 
 A standard NetworkPolicy cannot match names. With `kubernetes`, a public name opens its port to any
 public address at the network level, and the app alone decides which names are allowed. k3s with its

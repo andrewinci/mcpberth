@@ -10,13 +10,13 @@ OUTBOUND_ALLOWED_HOSTS=myteam.cloudflareaccess.com:443,api.telegram.org:443,open
 
 Each entry is `host:port`:
 
-| Host                  | Matches                                   |
-| --------------------- | ----------------------------------------- |
-| `api.example.com`     | That name only                            |
-| `*.example.com`       | Any subdomain, but not `example.com`      |
-| `192.168.1.5`         | That address, when a URL uses the address |
-| `149.154.160.0/20`    | Addresses in the range                    |
-| `[2001:b28:f23d::]`   | IPv6 goes in brackets                     |
+| Host                | Matches                                   |
+| ------------------- | ----------------------------------------- |
+| `api.example.com`   | That name only                            |
+| `*.example.com`     | Any subdomain, but not `example.com`      |
+| `192.168.1.5`       | That address, when a URL uses the address |
+| `149.154.160.0/20`  | Addresses in the range                    |
+| `[2001:b28:f23d::]` | IPv6 goes in brackets                     |
 
 The port is a number, or `*` for any. Link-local addresses, which hold cloud metadata services, are
 refused even if listed, including when an allowed name resolves to one.
@@ -27,19 +27,19 @@ trust.
 
 ## What each part needs
 
-| Part                            | Entries                                                                 |
-| ------------------------------- | ----------------------------------------------------------------------- |
-| Single sign-on                  | The host of `OIDC_ISSUER`, plus any other host its discovery names      |
-| Google Calendar                 | `oauth2.googleapis.com:443`, `www.googleapis.com:443`                   |
-| Google Drive                    | `oauth2.googleapis.com:443`, `www.googleapis.com:443`                   |
-| Gmail                           | `oauth2.googleapis.com:443`, `gmail.googleapis.com:443`                 |
-| Google Tasks                    | `oauth2.googleapis.com:443`, `tasks.googleapis.com:443`                 |
-| iCloud Mail                     | `imap.mail.me.com:993`, `smtp.mail.me.com:587`                          |
-| iCloud Calendar and Contacts    | `*.icloud.com:443`                                                      |
-| Telegram bot                    | `api.telegram.org:443`                                                  |
-| Telegram (your account)         | Telegram's address ranges, below                                        |
-| WhatsApp                        | `web.whatsapp.com:443`, `*.whatsapp.net:443`                            |
-| OpenCode and custom MCP servers | Each server you want to allow                                           |
+| Part                            | Entries                                                            |
+| ------------------------------- | ------------------------------------------------------------------ |
+| Single sign-on                  | The host of `OIDC_ISSUER`, plus any other host its discovery names |
+| Google Calendar                 | `oauth2.googleapis.com:443`, `www.googleapis.com:443`              |
+| Google Drive                    | `oauth2.googleapis.com:443`, `www.googleapis.com:443`              |
+| Gmail                           | `oauth2.googleapis.com:443`, `gmail.googleapis.com:443`            |
+| Google Tasks                    | `oauth2.googleapis.com:443`, `tasks.googleapis.com:443`            |
+| iCloud Mail                     | `imap.mail.me.com:993`, `smtp.mail.me.com:587`                     |
+| iCloud Calendar and Contacts    | `*.icloud.com:443`                                                 |
+| Telegram bot                    | `api.telegram.org:443`                                             |
+| Telegram (your account)         | Telegram's address ranges, below                                   |
+| WhatsApp                        | `web.whatsapp.com:443`, `*.whatsapp.net:443`                       |
+| OpenCode and custom MCP servers | Each server you want to allow                                      |
 
 Telegram accounts connect to addresses rather than names:
 
