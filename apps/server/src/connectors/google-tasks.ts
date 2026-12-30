@@ -106,6 +106,7 @@ export const googleTasks: Connector = {
       }),
       defineTool({
         name: "delete_task",
+        defaultDisabled: true,
         description: "Delete a task",
         input: z.object({ taskListId, taskId: z.string().min(1) }),
         handler: async (input) => {

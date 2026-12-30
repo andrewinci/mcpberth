@@ -26,6 +26,7 @@ export async function startApp(
     OIDC_CLIENT_ID: "mcpberth",
     OIDC_CLIENT_SECRET: "secret",
     ADMIN_EMAILS: "alice@example.com",
+    OUTBOUND_ALLOWED_HOSTS: "127.0.0.1:*,localhost:*,opencode.test:4096",
     LOG_LEVEL: "silent",
     ...options.env,
   });

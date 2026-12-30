@@ -228,7 +228,8 @@ describe("Google Calendar", () => {
 
     const { body: token } = await user.request("/api/tokens", "POST", { name: "t" });
     const client = await connect(token.token);
-    expect((await client.listTools()).tools).toHaveLength(7);
+    // All seven but delete_event, which starts switched off.
+    expect((await client.listTools()).tools).toHaveLength(6);
 
     const event = await client.callTool({
       name: "google_calendar__create_event",

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { OAuthClient, TelegramApp } from "./connectors/types.js";
+import { EgressPolicy } from "./net/egress.js";
 
 const list = z
   .string()
@@ -55,7 +56,15 @@ const schema = z
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     TELEGRAM_API_ID: z.coerce.number().int().positive().optional(),
     TELEGRAM_API_HASH: z.string().min(1).optional(),
-    CUSTOM_MCP_ALLOWED_HOSTS: list,
+    OUTBOUND_ALLOWED_HOSTS: list.pipe(
+      z.array(z.string()).superRefine((entries, ctx) => {
+        try {
+          new EgressPolicy(entries);
+        } catch (error) {
+          ctx.addIssue({ code: "custom", message: (error as Error).message });
+        }
+      }),
+    ),
     METRICS_TOKEN: z.string().min(16).optional(),
     TOOL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   })

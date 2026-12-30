@@ -17,6 +17,7 @@ const serverUrl = z
 function server(ctx: InstallContext): string {
   const url = serverUrl.safeParse(ctx.config.server_url);
   if (!url.success) throw new ConnectorError("Set a valid OpenCode server URL in mcpberth.");
+  ctx.checkOutbound?.(url.data);
   return url.data.replace(/\/+$/, "");
 }
 
@@ -172,6 +173,8 @@ export const opencode: Connector = {
     }),
     defineTool({
       name: "send_prompt",
+      // The agent can run commands, so text from elsewhere must not reach it unasked.
+      defaultDisabled: true,
       description:
         "Send a message to a session. Returns at once; poll get_session and get_messages for the reply.",
       input: z.object({

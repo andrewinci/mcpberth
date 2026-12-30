@@ -1,0 +1,16 @@
+{{- include "bjw-s.common.loader.init" . }}
+
+{{- $entries := list }}
+{{- range .Values.allowedHosts }}
+  {{- $host := required "allowedHosts entries need a host" .host | toString }}
+  {{- $port := required (printf "allowedHosts entry %s needs a port" $host) .port | toString }}
+  {{- if contains ":" $host }}{{ $host = printf "[%s]" $host }}{{ end }}
+  {{- $entries = append $entries (printf "%s:%s" $host $port) }}
+{{- end }}
+{{- $env := .Values.controllers.main.containers.app.env }}
+{{- if hasKey $env "OUTBOUND_ALLOWED_HOSTS" }}
+  {{- fail "Set allowedHosts, not OUTBOUND_ALLOWED_HOSTS, so that the NetworkPolicy matches" }}
+{{- end }}
+{{- $_ := set $env "OUTBOUND_ALLOWED_HOSTS" (join "," $entries) }}
+
+{{- include "bjw-s.common.loader.generate" . }}

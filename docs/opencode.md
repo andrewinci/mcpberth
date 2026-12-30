@@ -22,6 +22,8 @@ you trust with that.
 
 Use https or a private network: the password is sent with every request.
 
+The server must be listed in `OUTBOUND_ALLOWED_HOSTS` (see [outbound connections](outbound.md)).
+
 ## Tools
 
 `list_projects`, `list_sessions`, `get_session`, `create_session`, `send_prompt`, `get_messages`,

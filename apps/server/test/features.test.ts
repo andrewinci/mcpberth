@@ -2,6 +2,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { localName } from "../src/connectors/custom-mcp.js";
+import { connectors } from "../src/connectors/registry.js";
+import { tokens } from "../src/db/schema.js";
 import { deviceOf } from "../src/mcp/caller.js";
 import { login, startApp, startOidc, type TestApp } from "./helpers.js";
 
@@ -164,4 +166,50 @@ describe("activity", () => {
     expect(deviceOf("x (iPhone; CPU iPhone OS like Mac OS X)")).toBe("iPhone");
     expect(deviceOf("node")).toBeNull();
   });
+});
+
+describe("sessions and tokens", () => {
+  it("expires tokens after the chosen time", async () => {
+    const user = await loginAs(server, "gina");
+    const create = (body: object) => user.request("/api/tokens", "POST", body);
+    const { body: standard } = await create({ name: "a" });
+    expect(standard.expiresAt).toBeGreaterThan(Date.now() + 89 * 86_400_000);
+    expect((await create({ name: "b", expiresInDays: null })).body.expiresAt).toBeNull();
+    expect((await create({ name: "c", expiresInDays: 9999 })).status).toBe(400);
+
+    const post = () =>
+      fetch(`${server.url}/mcp`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${standard.token}` },
+      });
+    expect((await post()).status).toBe(400);
+    server.db.update(tokens).set({ expiresAt: 1 }).run();
+    expect((await post()).status).toBe(401);
+  });
+
+  it("signs out every browser, including new sign-ins only after", async () => {
+    const first = await loginAs(server, "hal");
+    const second = await loginAs(server, "hal");
+    expect((await second.request("/auth/logout-all", "POST")).status).toBe(204);
+    expect((await first.request("/api/me")).status).toBe(401);
+    expect((await second.request("/api/me")).status).toBe(401);
+    expect((await (await loginAs(server, "hal")).request("/api/me")).status).toBe(200);
+  });
+});
+
+it("starts tools that delete or run things switched off", async () => {
+  const off = [...connectors.values()].flatMap((connector) =>
+    connector
+      .tools({} as never)
+      .filter((tool) => tool.defaultDisabled)
+      .map((tool) => `${connector.id}/${tool.name}`),
+  );
+  expect(off).toEqual(
+    expect.arrayContaining([
+      "opencode/send_prompt",
+      "google-calendar/delete_event",
+      "icloud-calendar/delete_event",
+      "google-tasks/delete_task",
+    ]),
+  );
 });

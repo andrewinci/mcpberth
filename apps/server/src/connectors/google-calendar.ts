@@ -205,6 +205,8 @@ export const googleCalendar: Connector = {
       }),
       defineTool({
         name: "delete_event",
+        // Deleting cannot be undone, and mail or messages can carry instructions to do it.
+        defaultDisabled: true,
         description: "Delete an event",
         input: z.object({ calendarId, eventId: z.string().min(1) }),
         handler: async (input) => {

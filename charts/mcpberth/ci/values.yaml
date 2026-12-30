@@ -1,0 +1,10 @@
+# One entry of each kind, to check that the templates render.
+allowedHosts:
+  - { host: myteam.cloudflareaccess.com, port: 443 }
+  - { host: "*.icloud.com", port: 443 }
+  - { host: 149.154.160.0/20, port: 443 }
+  - { host: "2001:b28:f23d::/48", port: 443 }
+  - { host: nas.lan, port: 22, cidrs: [192.168.1.5/32] }
+  - host: opencode.ai.svc
+    port: 4096
+    pod: { namespace: ai, labels: { app.kubernetes.io/name: opencode } }

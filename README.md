@@ -13,6 +13,7 @@ client. See [docs/SPEC.md](docs/SPEC.md) for the design.
 docker run --rm -p 8080:8080 -v mcpberth-data:/data \
   -e BASE_URL=http://localhost:8080 \
   -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD=change-me-please \
+  -e OUTBOUND_ALLOWED_HOSTS=api.telegram.org:443 \
   -e MCPBERTH_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
   -e SESSION_SECRET="$(openssl rand -hex 32)" \
   ghcr.io/andrewinci/mcpberth:latest
@@ -53,7 +54,7 @@ docker run -d --env-file .env -p 8080:8080 -v mcpberth-data:/data \
 | `RATE_LIMIT_PER_MINUTE`                               | `120`   | MCP requests per token         |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`            |         | Required for Google connectors |
 | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`                |         | For Telegram (your account)    |
-| `CUSTOM_MCP_ALLOWED_HOSTS`                            |         | Limits custom MCP servers      |
+| `OUTBOUND_ALLOWED_HOSTS`                              |         | Allowed outbound connections   |
 | `METRICS_TOKEN`                                       |         | Enables `/metrics`             |
 | `TOOL_TIMEOUT_MS`                                     | `30000` | Per tool call                  |
 
@@ -84,6 +85,16 @@ scrape_configs:
 It exports `mcpberth_tool_calls_total{connector,tool,outcome}`,
 `mcpberth_tool_call_duration_seconds`, `mcpberth_mcp_sessions` and Node process metrics. If you
 expose mcpberth publicly, keep `/metrics` behind your access proxy.
+
+## Outbound connections
+
+mcpberth connects to nothing unless it is listed in `OUTBOUND_ALLOWED_HOSTS`, including your sign-on
+provider. See [outbound connections](docs/outbound.md) for what each connector needs.
+
+## Kubernetes
+
+Use the [Helm chart](charts/mcpberth/README.md), which also applies a network policy from the same
+list.
 
 ## Skills and custom MCP servers
 

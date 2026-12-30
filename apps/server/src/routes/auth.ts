@@ -1,6 +1,6 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { type AuthMethods, passwordLoginSchema } from "@mcpberth/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import * as oidc from "openid-client";
 import type { AppContext } from "../context.js";
@@ -13,6 +13,7 @@ import { RateLimiter } from "../mcp/rate-limit.js";
 declare module "@fastify/secure-session" {
   interface SessionData {
     userId: string;
+    epoch: number;
     login: { verifier: string; state: string; nonce: string; expiresAt: number };
   }
 }
@@ -21,6 +22,7 @@ export function currentUser(ctx: AppContext, request: FastifyRequest) {
   const id = request.session.get("userId");
   const user = id ? ctx.db.select().from(users).where(eq(users.id, id)).get() : undefined;
   if (!user || !isUserAllowed(ctx.env, user)) return undefined;
+  if ((request.session.get("epoch") ?? 0) !== user.sessionEpoch) return undefined;
   request.session.touch();
   return { ...user, isAdmin: isAdmin(ctx.env, user) };
 }
@@ -56,6 +58,7 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
 
     request.session.regenerate();
     request.session.set("userId", user.id);
+    request.session.set("epoch", user.sessionEpoch);
     ctx.monitoring.event({
       userId: user.id,
       type: "login",
@@ -181,6 +184,23 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
       typeof claims.name === "string" ? claims.name : null,
     );
     return reply.redirect("/");
+  });
+
+  // Ends every web session of the user, including copies of the cookie. Tokens are separate.
+  app.post("/auth/logout-all", async (request, reply) => {
+    if (request.headers["x-requested-with"] !== "mcpberth") {
+      return reply.code(403).send({ error: "Missing X-Requested-With header" });
+    }
+    const user = currentUser(ctx, request);
+    if (!user) return reply.code(401).send({ error: "Not logged in" });
+    db.update(users)
+      .set({ sessionEpoch: sql`${users.sessionEpoch} + 1` })
+      .where(eq(users.id, user.id))
+      .run();
+    const caller = callerOf(request, env.TRUST_PROXY);
+    ctx.monitoring.event({ userId: user.id, type: "logout", detail: "everywhere", ...caller });
+    request.session.delete();
+    return reply.code(204).send();
   });
 
   // POST with the custom header, so that a link on another site cannot sign the user out.

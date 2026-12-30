@@ -114,3 +114,16 @@ jobs:
           args=()
           while read -r tag; do args+=(-t "$tag"); done <<< "$TAGS"
           docker buildx imagetools create "${args[@]}" $(printf "$IMAGE@sha256:%s " *)
+
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v4
+      - run: helm repo add bjw-s https://bjw-s-labs.github.io/helm-charts
+      - run: helm dependency build charts/mcpberth
+      - run: helm lint charts/mcpberth -f charts/mcpberth/ci/values.yaml
+      - run: helm template mcpberth charts/mcpberth -f charts/mcpberth/ci/values.yaml
+      - run: >-
+          helm template mcpberth charts/mcpberth -f charts/mcpberth/ci/values.yaml
+          --set networkPolicy.type=cilium

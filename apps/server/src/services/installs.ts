@@ -1,7 +1,8 @@
 import type { InstallStatus } from "@mcpberth/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { configFields, connectors, unavailableReason } from "../connectors/registry.js";
-import type { Connector, ConnectorSettings, InstallContext } from "../connectors/types.js";
+import { type Connector, ConnectorError, type ConnectorSettings } from "../connectors/types.js";
+import type { InstallContext } from "../connectors/types.js";
 import type { SecretBox } from "../crypto.js";
 import type { Db } from "../db/index.js";
 import { installs, installSecrets, users } from "../db/schema.js";
@@ -114,7 +115,14 @@ export class Installs {
       oauthClient:
         this.settings.oauthClients[connectors.get(row.connectorId)?.oauth?.provider ?? ""],
       telegramApp: this.settings.telegramApp,
-      allowedMcpHosts: this.settings.allowedMcpHosts,
+      checkOutbound: (url) => {
+        if (this.settings.egress && !this.settings.egress.allowsUrl(url)) {
+          const { host } = new URL(url);
+          throw new ConnectorError(
+            `${host} is not in OUTBOUND_ALLOWED_HOSTS. Ask your administrator to add it.`,
+          );
+        }
+      },
       discovered: row.discovered ?? undefined,
       config: row.configJson,
       getSecret: (key) => this.getSecret(row.id, key),
