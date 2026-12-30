@@ -7,6 +7,7 @@ kubectl create secret generic mcpberth -n mcpberth \
   --from-literal=MCPBERTH_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
   --from-literal=SESSION_SECRET="$(openssl rand -hex 32)" \
   --from-literal=ADMIN_USERNAME=admin --from-literal=ADMIN_PASSWORD='change-me-please'
+helm repo add bjw-s https://bjw-s-labs.github.io/helm-charts
 helm dependency build charts/mcpberth
 helm install mcpberth charts/mcpberth -n mcpberth -f my-values.yaml
 ```
