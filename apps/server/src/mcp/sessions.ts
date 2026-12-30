@@ -1,3 +1,4 @@
+import type { McpHttpHandler } from "@modelcontextprotocol/server";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import type { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import type { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -13,6 +14,19 @@ export interface McpSession {
 
 export class Sessions {
   private readonly sessions = new Map<string, McpSession>();
+
+  // 2026-07-28 has no sessions, but its change subscriptions stay open and must end with the token.
+  private readonly handlers = new Map<string, { userId: string; handler: McpHttpHandler }>();
+
+  /** The handler serving one token's 2026-07-28 requests. */
+  handler(userId: string, tokenId: string, create: () => McpHttpHandler): McpHttpHandler {
+    let found = this.handlers.get(tokenId);
+    if (!found) {
+      found = { userId, handler: create() };
+      this.handlers.set(tokenId, found);
+    }
+    return found.handler;
+  }
 
   get size() {
     return this.sessions.size;
@@ -43,16 +57,28 @@ export class Sessions {
   }
 
   closeToken(tokenId: string) {
+    void this.handlers
+      .get(tokenId)
+      ?.handler.close()
+      .catch(() => {});
+    this.handlers.delete(tokenId);
     for (const [id, session] of this.sessions) {
       if (session.tokenId === tokenId) this.close(id);
     }
   }
 
   closeAll() {
+    for (const tokenId of [...this.handlers.keys()]) this.closeToken(tokenId);
     for (const id of [...this.sessions.keys()]) this.close(id);
   }
 
   toolsChanged(userId: string) {
+    for (const { userId: owner, handler } of this.handlers.values()) {
+      if (owner !== userId) continue;
+      handler.notify.toolsChanged();
+      handler.notify.promptsChanged();
+      handler.notify.resourcesChanged();
+    }
     for (const session of this.sessions.values()) {
       if (session.userId !== userId) continue;
       void session.server.sendToolListChanged().catch(() => {});

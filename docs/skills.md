@@ -10,9 +10,19 @@ A skill is a named set of Markdown instructions that your assistant loads when a
 
 ## How clients see them
 
+- Real skills, through the MCP
+  [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview), for clients that
+  speak MCP 2026-07-28 and support it, such as Claude. Nothing has to be uploaded to the client.
 - A `skills__load` tool, which lists your skills and returns the instructions of the one asked for.
   This works in any client that supports tools.
 - MCP prompts, which many clients show as slash commands.
+
+### Claude
+
+Add mcpberth as a connector with your token in the `Authorization` header. Claude loads your skills
+from it, may ask you to approve one (again after you edit it), and can take hours to show a change
+in chats. It needs a paid plan and a model that supports connector skills; see
+[Claude's documentation](https://claude.com/docs/connectors/building/skills#where-your-skills-load).
 
 Only single-file skills are supported: scripts and other bundled files are not.
 

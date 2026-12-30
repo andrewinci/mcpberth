@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
+import { createMcpHandler, isLegacyRequest } from "@modelcontextprotocol/server";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AppContext } from "../context.js";
 import { isUserAllowed } from "../env.js";
-import { createMcpServer } from "../mcp/aggregator.js";
+import { createMcpServer, createSkillsServer } from "../mcp/aggregator.js";
 import { type Caller, callerOf, callers } from "../mcp/caller.js";
 import { RateLimiter } from "../mcp/rate-limit.js";
 
@@ -46,14 +47,46 @@ export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
     return { userId: auth.userId, tokenId: auth.tokenId, caller };
   }
 
-  const server = (userId: string) =>
-    createMcpServer(userId, {
-      installs: ctx.installs,
-      monitoring: ctx.monitoring,
-      skills: ctx.skills,
-      toolTimeoutMs: ctx.env.TOOL_TIMEOUT_MS,
-      logError: (err, tool) => app.log.error({ err, tool }, "tool call failed"),
+  const options = {
+    installs: ctx.installs,
+    monitoring: ctx.monitoring,
+    skills: ctx.skills,
+    toolTimeoutMs: ctx.env.TOOL_TIMEOUT_MS,
+    logError: (err: unknown, tool: string) => app.log.error({ err, tool }, "tool call failed"),
+  };
+  const server = (userId: string) => createMcpServer(userId, options);
+
+  /** The request as the 2026-07-28 handler takes it. */
+  function webRequest(request: FastifyRequest, reply: FastifyReply) {
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(request.headers)) {
+      if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+    }
+    const gone = new AbortController();
+    reply.raw.on("close", () => gone.abort());
+    return new Request(`${ctx.env.BASE_URL}/mcp`, {
+      method: request.method,
+      headers,
+      body: request.method === "POST" ? JSON.stringify(request.body) : undefined,
+      signal: gone.signal,
     });
+  }
+
+  function recordConnection(userId: string, caller: Caller, body: unknown) {
+    const { method, params } = (body ?? {}) as {
+      method?: string;
+      params?: { _meta?: Record<string, { name?: unknown; version?: unknown } | undefined> };
+    };
+    if (method !== "server/discover") return;
+    const client = params?._meta?.["io.modelcontextprotocol/clientInfo"];
+    ctx.monitoring.event({
+      userId,
+      type: "mcp_connected",
+      ...caller,
+      clientName: typeof client?.name === "string" ? client.name.slice(0, 100) : undefined,
+      clientVersion: typeof client?.version === "string" ? client.version.slice(0, 50) : undefined,
+    });
+  }
 
   app.route({
     method: ["GET", "POST", "DELETE"],
@@ -61,6 +94,21 @@ export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
     handler: async (request, reply) => {
       const auth = authenticate(request, reply);
       if (!auth) return reply;
+
+      const web = webRequest(request, reply);
+      if (!(await isLegacyRequest(web, request.body))) {
+        const handler = ctx.sessions.handler(auth.userId, auth.tokenId, () =>
+          createMcpHandler(() => createSkillsServer(auth.userId, options), {
+            legacy: "reject",
+            maxSubscriptions: 20,
+            onerror: (err) => app.log.warn({ err }, "MCP request failed"),
+          }),
+        );
+        recordConnection(auth.userId, auth.caller, request.body);
+        return reply.send(
+          await callers.run(auth.caller, () => handler.fetch(web, { parsedBody: request.body })),
+        );
+      }
 
       const sessionId = request.headers["mcp-session-id"];
       let transport: StreamableHTTPServerTransport;

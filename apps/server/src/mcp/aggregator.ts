@@ -1,4 +1,6 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { McpServer, ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
+import { SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import {
   CallToolRequestSchema,
   type CallToolResult,
@@ -16,6 +18,7 @@ import type { Installs } from "../services/installs.js";
 import type { Monitoring } from "../services/monitoring.js";
 import type { Skills } from "../services/skills.js";
 import { callers } from "./caller.js";
+import { userSkillSource } from "./skill-source.js";
 import { version } from "../version.js";
 
 export interface AggregatorOptions {
@@ -140,28 +143,20 @@ function skillTool(skills: Skills, userId: string): Tool | undefined {
   };
 }
 
-export function createMcpServer(userId: string, options: AggregatorOptions): Server {
-  const server = new Server(
-    { name: "mcpberth", version },
-    { capabilities: { tools: { listChanged: true }, prompts: { listChanged: true } } },
-  );
-
+/** What a client can ask for, whichever protocol revision it speaks. */
+function userHandlers(
+  userId: string,
+  options: AggregatorOptions,
+  clientVersion: () => { name: string; version: string } | undefined,
+) {
   /** Who is calling, as far as the client and the request tell. */
   const who = () => {
-    const client = server.getClientVersion();
+    const client = clientVersion();
     return {
       ...callers.getStore(),
       clientName: client?.name.slice(0, 100),
       clientVersion: client?.version.slice(0, 50),
     };
-  };
-
-  server.oninitialized = () => {
-    try {
-      options.monitoring.event({ userId, type: "mcp_connected", ...who() });
-    } catch (error) {
-      options.logError(error, "initialize");
-    }
   };
 
   const record = (
@@ -199,37 +194,47 @@ export function createMcpServer(userId: string, options: AggregatorOptions): Ser
     return skill;
   };
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => {
+  const listTools = () => {
     const skills = skillTool(options.skills, userId);
     const tools = listToolSummaries(options.installs, userId);
-    return { tools: skills ? [...tools, skills] : tools };
-  });
+    return skills ? [...tools, skills] : tools;
+  };
 
-  server.setRequestHandler(ListPromptsRequestSchema, async () => ({
-    prompts: options.skills.list(userId).map((skill) => ({
+  const listPrompts = () =>
+    options.skills.list(userId).map((skill) => ({
       name: skill.name,
       description: skill.description,
-    })),
-  }));
+    }));
 
-  server.setRequestHandler(GetPromptRequestSchema, async ({ params }, extra) => {
-    const skill = loadSkill(params.name, `prompt:${params.name}`, extra.sessionId);
-    if (!skill) throw new McpError(ErrorCode.InvalidParams, `Unknown prompt: ${params.name}`);
-    return {
-      description: skill.description,
-      messages: [{ role: "user", content: { type: "text", text: skill.instructions } }],
-    };
-  });
+  /** Undefined when there is no such prompt. */
+  const getPrompt = (name: string, sessionId?: string) => {
+    const skill = loadSkill(name, `prompt:${name}`, sessionId);
+    return (
+      skill && {
+        description: skill.description,
+        messages: [
+          {
+            role: "user" as const,
+            content: { type: "text" as const, text: skill.instructions },
+          },
+        ],
+      }
+    );
+  };
 
-  server.setRequestHandler(CallToolRequestSchema, async ({ params }, extra) => {
+  /** Undefined when there is no such tool. */
+  const callTool = async (
+    params: { name: string; arguments?: Record<string, unknown> },
+    sessionId?: string,
+  ): Promise<CallToolResult | undefined> => {
     if (params.name === SKILL_TOOL) {
-      const skill = loadSkill(params.arguments?.name, SKILL_TOOL, extra.sessionId);
+      const skill = loadSkill(params.arguments?.name, SKILL_TOOL, sessionId);
       if (!skill) return failure("invalid_input", "No such skill").result;
       return { content: [{ type: "text", text: skill.instructions }] };
     }
     const controller = new AbortController();
     const tool = userTools(options.installs, userId, controller.signal).get(params.name);
-    if (!tool) throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${params.name}`);
+    if (!tool) return undefined;
 
     const started = performance.now();
     let timer: NodeJS.Timeout | undefined;
@@ -254,9 +259,87 @@ export function createMcpServer(userId: string, options: AggregatorOptions): Ser
     }
 
     const elapsed = Math.round(performance.now() - started);
-    record(tool, params.name, done, elapsed, extra.sessionId);
+    record(tool, params.name, done, elapsed, sessionId);
     return done.result;
+  };
+
+  return { listTools, listPrompts, getPrompt, callTool, who, record };
+}
+
+const unknownTool = (name: string) => `Unknown tool: ${name}`;
+const unknownPrompt = (name: string) => `Unknown prompt: ${name}`;
+const capabilities = { tools: { listChanged: true }, prompts: { listChanged: true } };
+
+/** A server for one 2025-era session. */
+export function createMcpServer(userId: string, options: AggregatorOptions): Server {
+  const server = new Server({ name: "mcpberth", version }, { capabilities });
+  const handlers = userHandlers(userId, options, () => server.getClientVersion());
+
+  server.oninitialized = () => {
+    try {
+      options.monitoring.event({ userId, type: "mcp_connected", ...handlers.who() });
+    } catch (error) {
+      options.logError(error, "initialize");
+    }
+  };
+
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: handlers.listTools() }));
+  server.setRequestHandler(ListPromptsRequestSchema, async () => ({
+    prompts: handlers.listPrompts(),
+  }));
+  server.setRequestHandler(GetPromptRequestSchema, async ({ params }, extra) => {
+    const prompt = handlers.getPrompt(params.name, extra.sessionId);
+    if (!prompt) throw new McpError(ErrorCode.InvalidParams, unknownPrompt(params.name));
+    return prompt;
+  });
+  server.setRequestHandler(CallToolRequestSchema, async ({ params }, extra) => {
+    const result = await handlers.callTool(params, extra.sessionId);
+    if (!result) throw new McpError(ErrorCode.InvalidParams, unknownTool(params.name));
+    return result;
   });
 
   return server;
+}
+
+/**
+ * A server for one 2026-07-28 request. Only this revision lets Claude list skills, so the user's
+ * are served here as real skills too.
+ */
+export function createSkillsServer(userId: string, options: AggregatorOptions): McpServer {
+  const skills = new SkillsExtension({
+    source: userSkillSource(options.skills, userId, (skill) => {
+      const call = { connectorId: "skills", tool: skill.name, installName: "Skills" };
+      handlers.record(call, `skill:${skill.name}`, { outcome: "success" }, 0, undefined);
+    }),
+  });
+  const mcp = new McpServer(
+    { name: "mcpberth", version },
+    {
+      capabilities: { ...capabilities, resources: { listChanged: true } },
+      extensions: [skills],
+    },
+  );
+  const handlers = userHandlers(userId, options, () => mcp.server.getClientVersion());
+
+  mcp.server.setRequestHandler("tools/list", async () => ({
+    // Both SDKs describe the same wire format, with types that do not quite line up.
+    tools: handlers.listTools() as import("@modelcontextprotocol/server").Tool[],
+  }));
+  mcp.server.setRequestHandler("prompts/list", async () => ({ prompts: handlers.listPrompts() }));
+  mcp.server.setRequestHandler("prompts/get", async ({ params }) => {
+    const prompt = handlers.getPrompt(params.name);
+    if (!prompt) {
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, unknownPrompt(params.name));
+    }
+    return prompt;
+  });
+  mcp.server.setRequestHandler("tools/call", async ({ params }) => {
+    const result = await handlers.callTool(params);
+    if (!result) {
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, unknownTool(params.name));
+    }
+    return result;
+  });
+
+  return mcp;
 }
