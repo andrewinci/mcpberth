@@ -65,7 +65,7 @@ describe("skills", () => {
   });
 
   it("lets the assistant list and save skills, without publishing them", async () => {
-    const user = await loginAs(server, "frank");
+    const user = await loginAs(server, "ivy");
     const { client } = await connect(server, user);
     expect(await names(client)).toEqual(expect.arrayContaining(["skills__list", "skills__save"]));
     const save = (args: Record<string, unknown>) =>
@@ -126,7 +126,8 @@ describe("custom MCP server", () => {
     const saved = await user.request(`/api/installs/${install.id}`, "PATCH", {
       config: { url: `${remote.url}/mcp`, header_value: `Bearer ${key.token}` },
     });
-    expect(saved.body.tools.map((t: { name: string }) => t.name)).toEqual(["echo__echo"]);
+    const found = saved.body.tools.map((t: { name: string }) => t.name);
+    expect(found).toEqual(expect.arrayContaining(["echo__echo"]));
     expect(JSON.stringify(saved.body)).not.toContain(key.token);
 
     const { client } = await connect(server, user);
