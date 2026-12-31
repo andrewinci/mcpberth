@@ -51,6 +51,7 @@ export function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
     installs: ctx.installs,
     monitoring: ctx.monitoring,
     skills: ctx.skills,
+    skillsChanged: (id: string) => ctx.sessions.toolsChanged(id),
     toolTimeoutMs: ctx.env.TOOL_TIMEOUT_MS,
     logError: (err: unknown, tool: string) => app.log.error({ err, tool }, "tool call failed"),
   };

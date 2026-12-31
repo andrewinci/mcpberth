@@ -17,6 +17,12 @@ A skill is a named set of Markdown instructions that your assistant loads when a
   This works in any client that supports tools.
 - MCP prompts, which many clients show as slash commands.
 
+Your assistant can also manage them:
+
+- `skills__list` lists your skills and their descriptions.
+- `skills__save` creates a skill, or replaces one when asked to. It cannot share a skill or change one
+  you have shared.
+
 ### Claude
 
 Add mcpberth as a connector with your token in the `Authorization` header. Claude loads your skills

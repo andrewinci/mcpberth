@@ -64,6 +64,29 @@ describe("skills", () => {
     await client.close();
   });
 
+  it("lets the assistant list and save skills, without publishing them", async () => {
+    const user = await loginAs(server, "ivy");
+    const { client } = await connect(server, user);
+    expect(await names(client)).toEqual(expect.arrayContaining(["skills__list", "skills__save"]));
+    const save = (args: Record<string, unknown>) =>
+      client.callTool({ name: "skills__save", arguments: { ...skill, ...args } });
+
+    expect((await save({ shared: true })).isError).toBeFalsy();
+    const listed = await client.callTool({ name: "skills__list" });
+    expect(JSON.parse(firstText(listed))).toEqual([
+      { name: "greet", description: "Say hello", shared: false },
+    ]);
+    expect((await save({})).isError).toBe(true);
+    expect((await save({ instructions: "Wave.", overwrite: true })).isError).toBeFalsy();
+    expect((await save({ name: "Not valid" })).isError).toBe(true);
+
+    const { body: mine } = await user.request("/api/skills");
+    expect(mine[0].instructions).toBe("Wave.");
+    await user.request(`/api/skills/${mine[0].id}`, "PUT", { ...skill, shared: true });
+    expect((await save({ overwrite: true })).isError).toBe(true);
+    await client.close();
+  });
+
   it("copies shared skills, so the author cannot change them afterwards", async () => {
     const author = await loginAs(server, "bob");
     const other = await loginAs(server, "carol");
@@ -103,11 +126,12 @@ describe("custom MCP server", () => {
     const saved = await user.request(`/api/installs/${install.id}`, "PATCH", {
       config: { url: `${remote.url}/mcp`, header_value: `Bearer ${key.token}` },
     });
-    expect(saved.body.tools.map((t: { name: string }) => t.name)).toEqual(["echo__echo"]);
+    const found = saved.body.tools.map((t: { name: string }) => t.name);
+    expect(found).toEqual(expect.arrayContaining(["echo__echo"]));
     expect(JSON.stringify(saved.body)).not.toContain(key.token);
 
     const { client } = await connect(server, user);
-    expect(await names(client)).toEqual(["other__echo__echo"]);
+    expect(await names(client)).toEqual(expect.arrayContaining(["other__echo__echo"]));
     const result = await client.callTool({
       name: "other__echo__echo",
       arguments: { message: "through" },

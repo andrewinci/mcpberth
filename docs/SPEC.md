@@ -167,7 +167,7 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
   Tools are fetched on save and Test and stored with the install; later additions start off. Redirects
   and servers must be in `OUTBOUND_ALLOWED_HOSTS`.
 - **Skills**: named Markdown instructions per user, exposed as a `skills__load` tool and as MCP
-  prompts. The catalog has built-in and user-shared skills; adding one copies it.
+  prompts, with `skills__list` and `skills__save` (private only) tools. The catalog has built-in and user-shared skills; adding one copies it.
 
 ### 6.4 Observability and audit
 - Each call records user, token, install, tool, outcome, duration, client name and version (as the
