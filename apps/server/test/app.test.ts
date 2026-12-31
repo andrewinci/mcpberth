@@ -136,7 +136,7 @@ describe("MCP endpoint", () => {
     const user = await loginAs(`carol-${kind}`);
     const { body: token } = await user.request("/api/tokens", "POST", { name: "t" });
     const client = await connect(token.token, kind);
-    expect((await client.listTools()).tools).toEqual([]);
+    expect(await connectorTools(client)).toEqual([]);
 
     const changed = new Promise((resolve) =>
       client.setNotificationHandler(ToolListChangedNotificationSchema, resolve),
@@ -146,18 +146,18 @@ describe("MCP endpoint", () => {
     const { body: first } = await user.request("/api/installs", "POST", { connectorId: "echo" });
     await changed;
 
-    expect((await client.listTools()).tools.map((t) => t.name)).toEqual(["echo__echo"]);
+    expect((await connectorTools(client)).map((t) => t.name)).toEqual(["echo__echo"]);
     const call = { name: "echo__echo", arguments: { message: "hi" } };
     expect(text(await client.callTool(call))).toBe("hi");
     expect((await client.callTool({ ...call, arguments: {} })).isError).toBe(true);
 
     await user.request("/api/installs", "POST", { connectorId: "echo" });
-    expect((await client.listTools()).tools.map((t) => t.name)).toEqual([
+    expect((await connectorTools(client)).map((t) => t.name)).toEqual([
       "echo__echo",
       "echo_2__echo",
     ]);
     await user.request(`/api/installs/${first.id}`, "PATCH", { enabled: false });
-    expect((await client.listTools()).tools.map((t) => t.name)).toEqual(["echo_2__echo"]);
+    expect((await connectorTools(client)).map((t) => t.name)).toEqual(["echo_2__echo"]);
 
     await user.request(`/api/tokens/${token.id}`, "DELETE");
     await expect(client.listTools()).rejects.toThrow();
@@ -229,7 +229,7 @@ describe("Google Calendar", () => {
     const { body: token } = await user.request("/api/tokens", "POST", { name: "t" });
     const client = await connect(token.token);
     // All seven but delete_event, which starts switched off.
-    expect((await client.listTools()).tools).toHaveLength(6);
+    expect(await connectorTools(client)).toHaveLength(6);
 
     const event = await client.callTool({
       name: "google_calendar__create_event",
@@ -458,13 +458,13 @@ describe("per-tool switches", () => {
 
     const { body: token } = await user.request("/api/tokens", "POST", { name: "t" });
     const client = await connect(token.token);
-    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(["echo_2__echo"]);
+    expect((await connectorTools(client)).map((tool) => tool.name)).toEqual(["echo_2__echo"]);
     await expect(
       client.callTool({ name: "echo__echo", arguments: { message: "x" } }),
     ).rejects.toThrow("Unknown tool");
 
     await user.request(path, "PATCH", { disabledTools: [] });
-    expect((await client.listTools()).tools).toHaveLength(2);
+    expect(await connectorTools(client)).toHaveLength(2);
     await client.close();
   });
 });
