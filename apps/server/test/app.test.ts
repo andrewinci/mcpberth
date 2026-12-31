@@ -65,6 +65,10 @@ async function connect(token: string, kind: "http" | "sse" = "http") {
 
 const text = (result: unknown) => (result as { content: { text: string }[] }).content[0]!.text;
 
+/** The listed tools, without the ones for skills that everyone has. */
+const connectorTools = async (client: Client) =>
+  (await client.listTools()).tools.filter((tool) => !tool.name.startsWith("skills__"));
+
 describe("auth and API", () => {
   it("serves health checks without auth", async () => {
     expect((await fetch(`${server.url}/healthz`)).status).toBe(200);
