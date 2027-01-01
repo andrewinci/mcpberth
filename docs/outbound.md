@@ -27,19 +27,20 @@ trust.
 
 ## What each part needs
 
-| Part                            | Entries                                                            |
-| ------------------------------- | ------------------------------------------------------------------ |
-| Single sign-on                  | The host of `OIDC_ISSUER`, plus any other host its discovery names |
-| Google Calendar                 | `oauth2.googleapis.com:443`, `www.googleapis.com:443`              |
-| Google Drive                    | `oauth2.googleapis.com:443`, `www.googleapis.com:443`              |
-| Gmail                           | `oauth2.googleapis.com:443`, `gmail.googleapis.com:443`            |
-| Google Tasks                    | `oauth2.googleapis.com:443`, `tasks.googleapis.com:443`            |
-| iCloud Mail                     | `imap.mail.me.com:993`, `smtp.mail.me.com:587`                     |
-| iCloud Calendar and Contacts    | `*.icloud.com:443`                                                 |
-| Telegram bot                    | `api.telegram.org:443`                                             |
-| Telegram (your account)         | Telegram's address ranges, below                                   |
-| WhatsApp                        | `web.whatsapp.com:443`, `*.whatsapp.net:443`                       |
-| OpenCode and custom MCP servers | Each server you want to allow                                      |
+| Part                           | Entries                                                            |
+| ------------------------------ | ------------------------------------------------------------------ |
+| Single sign-on                 | The host of `OIDC_ISSUER`, plus any other host its discovery names |
+| Google Calendar                | `oauth2.googleapis.com:443`, `www.googleapis.com:443`              |
+| Google Drive                   | `oauth2.googleapis.com:443`, `www.googleapis.com:443`              |
+| Gmail                          | `oauth2.googleapis.com:443`, `gmail.googleapis.com:443`            |
+| Google Tasks                   | `oauth2.googleapis.com:443`, `tasks.googleapis.com:443`            |
+| iCloud Mail                    | `imap.mail.me.com:993`, `smtp.mail.me.com:587`                     |
+| iCloud Calendar and Contacts   | `*.icloud.com:443`                                                 |
+| Telegram bot                   | `api.telegram.org:443`                                             |
+| Telegram (your account)        | Telegram's address ranges, below                                   |
+| WhatsApp                       | `web.whatsapp.com:443`, `*.whatsapp.net:443`                       |
+| Jira and Confluence            | `yourteam.atlassian.net:443`                                       |
+| OpenCode, Seerr and custom MCP | Each server you want to allow                                      |
 
 Telegram accounts connect to addresses rather than names:
 

@@ -234,6 +234,8 @@ it("starts tools that delete or run things switched off", async () => {
       "google-calendar/delete_event",
       "icloud-calendar/delete_event",
       "google-tasks/delete_task",
+      "seerr/approve_request",
+      "seerr/delete_request",
     ]),
   );
 });

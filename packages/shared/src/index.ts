@@ -259,13 +259,15 @@ export interface ActivityEntry {
   country: string | null;
 }
 
-export type ConnectorCategory = "email" | "calendar" | "messaging" | "files" | "developer";
+export type ConnectorCategory =
+  "email" | "calendar" | "messaging" | "files" | "media" | "developer";
 
 export const categoryLabels: Record<ConnectorCategory, string> = {
   email: "Email",
   calendar: "Calendar & tasks",
   messaging: "Messaging",
   files: "Files & contacts",
+  media: "Media",
   developer: "Developer & custom",
 };
 

@@ -1,25 +1,10 @@
 import { z } from "zod";
+import { serverBase, serverUrl } from "./server-url.js";
 import { type Connector, ConnectorError, defineTool, type InstallContext } from "./types.js";
 
 const MAX_TEXT = 20_000;
 
-/**
- * The user's server. A query or fragment would swallow the API path appended to it, letting the
- * address choose which page of a host gets requested.
- */
-const serverUrl = z
-  .url({ protocol: /^https?$/, error: "Must be an http or https URL" })
-  .refine((value) => {
-    const url = URL.parse(value);
-    return !url || (!url.username && !url.password && !/[?#]/.test(value));
-  }, "Must not contain credentials, a query or a fragment");
-
-function server(ctx: InstallContext): string {
-  const url = serverUrl.safeParse(ctx.config.server_url);
-  if (!url.success) throw new ConnectorError("Set a valid OpenCode server URL in mcpberth.");
-  ctx.checkOutbound?.(url.data);
-  return url.data.replace(/\/+$/, "");
-}
+const server = (ctx: InstallContext) => serverBase(ctx, ctx.config.server_url, "OpenCode");
 
 async function api<T>(
   ctx: InstallContext,
