@@ -11,3 +11,4 @@ overrides:
   better-sqlite3: ^13.2.0
   "@mtcute/html-parser>htmlparser2": ^12.0.0
   "@esbuild-kit/core-utils>esbuild": ^0.25.0
+  "@fastify/static>glob": ^15.0.14
