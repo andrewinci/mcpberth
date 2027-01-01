@@ -96,7 +96,7 @@ describe("Jira", () => {
     const { ctx, calls } = context(atlassianSite, () => new Response(null, { status: 204 }));
     await run(jira, ctx, "update_issue", { issueKey: "AB-1", assigneeId: null });
     expect(sent(calls[0]!)).toEqual({ fields: { assignee: null } });
-    await expect(run(jira, ctx, "update_issue", { issueKey: "../x" })).rejects.toThrow();
+    expect(() => run(jira, ctx, "update_issue", { issueKey: "../x" })).toThrow("Not an issue key");
   });
 });
 
