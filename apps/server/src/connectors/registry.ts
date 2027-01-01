@@ -1,5 +1,6 @@
 import type { CatalogEntry, ConfigField } from "@mcpberth/shared";
 import { z } from "zod";
+import { confluence } from "./confluence.js";
 import { customMcp } from "./custom-mcp.js";
 import { echo } from "./echo.js";
 import { gmail } from "./gmail.js";
@@ -9,7 +10,9 @@ import { googleTasks } from "./google-tasks.js";
 import { icloudCalendar } from "./icloud-calendar.js";
 import { icloudContacts } from "./icloud-contacts.js";
 import { icloudMail } from "./icloud-mail.js";
+import { jira } from "./jira.js";
 import { opencode } from "./opencode.js";
+import { seerr } from "./seerr.js";
 import { telegram } from "./telegram.js";
 import { telegramAccount } from "./telegram-account.js";
 import type { Connector, ConnectorSettings } from "./types.js";
@@ -24,11 +27,14 @@ export const connectors: ReadonlyMap<string, Connector> = new Map(
     icloudMail,
     icloudCalendar,
     icloudContacts,
+    jira,
+    confluence,
     opencode,
     customMcp,
     telegram,
     telegramAccount,
     whatsapp,
+    seerr,
     echo,
   ].map((connector) => [connector.id, connector]),
 );

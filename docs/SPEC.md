@@ -162,7 +162,7 @@ Tool naming follows MCP constraints (`^[a-zA-Z0-9_-]{1,64}$`).
 - Sending, deleting and prompting an OpenCode agent start switched off.
 
 ### 6.3 Catalog, custom MCP and skills
-- Connectors have a category: email, calendar & tasks, messaging, files & contacts, developer & custom.
+- Connectors have a category: email, calendar & tasks, messaging, files & contacts, media, developer & custom.
 - **Custom MCP**: proxies the tools of a remote Streamable HTTP or SSE server, with an optional header.
   Tools are fetched on save and Test and stored with the install; later additions start off. Redirects
   and servers must be in `OUTBOUND_ALLOWED_HOSTS`.
